@@ -1,4 +1,4 @@
-const API_BASE = 'https://kalamaria-info-api.ΤΟ_ΟΝΟΜΑ_ΣΑΣ.workers.dev'; // ΑΛΛΑΞΤΕ μετά το deploy του Worker
+const API_BASE = 'https://kalamaria-api.sinoriakos.workers.dev';
 let latestIncident = null;
 let userLocation = { lat: 40.5816, lng: 22.9517 }; // κέντρο Καλαμαριάς
 let workLocation = JSON.parse(localStorage.getItem('workLocation')) || null;
