@@ -1,4 +1,4 @@
-const API_BASE = 'https://kalamaria-api.sinoriakos.workers.dev'; 
+const API_BASE = 'https://kalamaria-info-api.ΤΟ_ΟΝΟΜΑ_ΣΑΣ.workers.dev'; // ΑΛΛΑΞΤΕ μετά το deploy του Worker
 let latestIncident = null;
 let userLocation = { lat: 40.5816, lng: 22.9517 }; // κέντρο Καλαμαριάς
 let workLocation = JSON.parse(localStorage.getItem('workLocation')) || null;
@@ -265,22 +265,40 @@ async function fetchNews() {
 
 async function findNearbyStops() {
     const container = document.getElementById('transit-content');
-    container.innerHTML = '<p>Εντοπισμός...</p>';
+    container.innerHTML = '<p>Εντοπισμός θέσης και αναζήτηση αφίξεων...</p>';
     navigator.geolocation.getCurrentPosition(async (pos) => {
         try {
             userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-            const res = await fetch(`${API_BASE}/api/oasth/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}`);
+            const res = await fetch(`${API_BASE}/api/oasth/live?lat=${userLocation.lat}&lng=${userLocation.lng}`);
             const data = await res.json();
-            if (data.success && data.buses.length > 0) {
-                let html = '<button onclick="findNearbyStops()" class="primary-btn" style="margin-bottom: 15px;">Ανανέωση</button><ul class="eq-list">';
-                data.buses.forEach(bus => {
-                    const dist = bus.distance_m < 1000 ? `${bus.distance_m} μ.` : `${(bus.distance_m/1000).toFixed(1)} χλμ.`;
-                    html += `<li><div class="eq-info"><strong>Γραμμή ${bus.line}</strong><br><small>Όχημα: ${bus.vehicle}</small></div><div><span class="eq-mag">${dist}</span></div></li>`;
+            
+            if (data.success && data.stops.length > 0) {
+                let html = '<button onclick="findNearbyStops()" class="primary-btn" style="margin-bottom: 15px;">Ανανέωση</button>';
+                
+                data.stops.forEach(stop => {
+                    const distText = stop.distance ? `(${stop.distance} μ.)` : '';
+                    html += `<h3 style="font-size: 0.95rem; color: var(--primary-color); margin: 15px 0 5px 0;">Στάση: ${esc(stop.stopName)} <span style="font-size: 0.75rem; color: var(--text-muted);">${distText}</span></h3>`;
+                    
+                    if (stop.arrivals.length > 0) {
+                        html += '<ul class="eq-list" style="margin-bottom: 10px;">';
+                        stop.arrivals.forEach(arr => {
+                            const timeText = arr.minutes === 0 ? 'Τώρα' : `${arr.minutes}′`;
+                            html += `<li><div class="eq-info"><strong>Γραμμή ${esc(arr.line)}</strong></div><div><span class="eq-mag" style="background-color: ${arr.minutes <= 3 ? '#2ecc71' : (arr.minutes <= 10 ? '#f39c12' : '#0047ab')};">${timeText}</span></div></li>`;
+                        });
+                        html += '</ul>';
+                    } else {
+                        html += '<p class="helper-text" style="margin-bottom: 15px;">Δεν υπάρχουν προγραμματισμένα δρομολόγια.</p>';
+                    }
                 });
-                container.innerHTML = html + '</ul>';
-            } else { container.innerHTML = '<p>Δεν βρέθηκαν λεωφορεία.</p>'; }
-        } catch (e) { container.innerHTML = '<p>Σφάλμα.</p>'; }
-    }, () => { container.innerHTML = '<p>Απαιτείται άδεια.</p>'; });
+                
+                container.innerHTML = html;
+            } else { 
+                container.innerHTML = '<p>Δεν βρέθηκαν κοντινές στάσεις ή τα δεδομένα δεν είναι διαθέσιμα.</p>'; 
+            }
+        } catch (e) { 
+            container.innerHTML = '<p>Σφάλμα κατά τη λήψη των αφίξεων.</p>'; 
+        }
+    }, () => { container.innerHTML = '<p>Απαιτείται άδεια τοποθεσίας για εύρεση στάσεων.</p>'; });
 }
 
 function getDistance(lat1, lon1, lat2, lon2) {
