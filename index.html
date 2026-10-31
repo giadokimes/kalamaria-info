@@ -300,11 +300,26 @@
 
       <section class="card">
         <p class="about-text">
-          <strong>Καλαμαριά-info</strong> v1.6<br>
+          <strong>Καλαμαριά-info</strong> v1.7<br>
           Ανεπίσημη εφαρμογή ενημέρωσης για τους πολίτες της Καλαμαριάς.<br>
           Δεδομένα από ΟΑΣΘ, Open-Meteo, TomTom, Δήμο Καλαμαριάς.
         </p>
       </section>
+    </div>
+
+    <!-- Παράθυρο Ειδοποιήσεων (Pop-up) -->
+    <div id="notifications-modal" class="modal-overlay hidden" onclick="closeNotifications(event)">
+      <div class="modal-content" onclick="event.stopPropagation()">
+        <div class="modal-header">
+          <h2>Ειδοποιήσεις</h2>
+          <button onclick="closeNotifications()" class="close-btn">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div id="notifications-content" class="modal-body">
+          <p class="loading-text">Φόρτωση...</p>
+        </div>
+      </div>
     </div>
 
   </main>

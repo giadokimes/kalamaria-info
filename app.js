@@ -1,6 +1,6 @@
 /**
  * Καλαμαριά-info – Frontend
- * Version 1.7 – Restored Pharmacy Distances & Map Links
+ * Version 1.8 – Full Stable Release
  */
 
 const API_BASE = 'https://kalamaria-api.sinoriakos.workers.dev';
@@ -93,7 +93,6 @@ function getLocation() {
   });
 }
 
-// --- Επαναφορά συναρτήσεων για Φαρμακεία ---
 function getDistance(lat1, lon1, lat2, lon2) {
     if (!lat1 || !lon1 || !lat2 || !lon2) return 9999;
     const R = 6371; const dLat = (lat2 - lat1) * Math.PI / 180; const dLon = (lon2 - lon1) * Math.PI / 180;
@@ -295,16 +294,9 @@ async function loadHealth(type = 'pharmacies') {
       const data = await res.json();
       let list = data.pharmacies || [];
       
-      // Φιλτράρουμε μόνο τα ανοιχτά (αν δεν υπάρχει η ώρα, τα κρατάμε)
       list = list.filter(p => isOpenNow(p.hours));
-
-      // Υπολογίζουμε την απόσταση
       list.forEach(p => { p.distance = getDistance(userLat, userLng, p.lat, p.lon); });
-      
-      // Ταξινομούμε με βάση την απόσταση
       list.sort((a, b) => a.distance - b.distance);
-      
-      // Παίρνουμε τα 10 κοντινότερα
       list = list.slice(0, 10);
 
       if (list.length === 0) { container.innerHTML = '<div class="empty-state">Δεν βρέθηκαν ανοιχτά εφημερεύοντα φαρμακεία.</div>'; return; }
@@ -491,6 +483,72 @@ async function fetchWorkRoute() {
     }
 }
 
+function closeNotifications(e) {
+    if (e) e.stopPropagation();
+    document.getElementById('notifications-modal').classList.add('hidden');
+}
+
+async function openNotifications() {
+    const modal = document.getElementById('notifications-modal');
+    const content = document.getElementById('notifications-content');
+    modal.classList.remove('hidden');
+    content.innerHTML = '<p class="loading-text">Φόρτωση ειδοποιήσεων...</p>';
+
+    try {
+        const [incRes, alertsRes, eqRes] = await Promise.all([
+            fetch(`${API_BASE}/api/traffic/incidents`).catch(()=>null),
+            fetch(`${API_BASE}/api/alerts`).catch(()=>null),
+            fetch(`${API_BASE}/api/earthquakes`).catch(()=>null)
+        ]);
+
+        let html = '';
+
+        if (alertsRes && alertsRes.ok) {
+            const data = await alertsRes.json();
+            if (data.alerts && data.alerts.length > 0) {
+                html += `<h3 class="section-title" style="margin-top:0">Έκτακτα Δελτία</h3><ul class="eq-list" style="margin-bottom:20px">`;
+                data.alerts.forEach(a => {
+                    html += `<li><div class="eq-info"><strong>${a.title}</strong></div></li>`;
+                });
+                html += '</ul>';
+            }
+        }
+
+        if (incRes && incRes.ok) {
+            const data = await incRes.json();
+            if (data.incidents && data.incidents.length > 0) {
+                html += `<h3 class="section-title">Τροχαία</h3><ul class="eq-list" style="margin-bottom:20px">`;
+                data.incidents.forEach(i => {
+                    html += `<li><div class="eq-info"><strong>${i.title}</strong><br><small>${formatTime(i.published_at)}</small></div></li>`;
+                });
+                html += '</ul>';
+            }
+        }
+
+        if (eqRes && eqRes.ok) {
+            const data = await eqRes.json();
+            if (data.features && data.features.length > 0) {
+                html += `<h3 class="section-title">Πρόσφατοι Σεισμοί</h3><ul class="eq-list">`;
+                data.features.forEach(f => {
+                    const mag = f.properties.mag || 0;
+                    const place = f.properties.place || 'Άγνωστη περιοχή';
+                    const time = new Date(f.properties.time).toLocaleString('el-GR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+                    html += `<li><div class="eq-info"><strong>${place}</strong><br><small>${time}</small></div><div class="eq-mag ${mag >= 5 ? 'high' : 'warn'}">${mag.toFixed(1)} R</div></li>`;
+                });
+                html += '</ul>';
+            }
+        }
+
+        if (html === '') {
+            html = '<div class="empty-state">Δεν υπάρχουν πρόσφατες ειδοποιήσεις.</div>';
+        }
+
+        content.innerHTML = html;
+    } catch (e) {
+        content.innerHTML = '<div class="empty-state">Σφάλμα κατά τη φόρτωση.</div>';
+    }
+}
+
 function initPWA() {
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -525,6 +583,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#btn-refresh-traffic')?.addEventListener('click', loadTrafficHome);
   $('#btn-refresh-oasth')?.addEventListener('click', loadOasthLive);
   $('#btn-alert-route')?.addEventListener('click', () => showView('routes'));
+  $('#btn-notifications')?.addEventListener('click', openNotifications);
 
   loadWeather();
   loadTrafficHome();
