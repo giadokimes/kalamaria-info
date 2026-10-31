@@ -1,6 +1,6 @@
 /**
  * Καλαμαριά-info – Frontend
- * Version 1.6 – Fixed Alert, Added Work Address, Mapped Custom Roads
+ * Version 1.7 – Restored Pharmacy Distances & Map Links
  */
 
 const API_BASE = 'https://kalamaria-api.sinoriakos.workers.dev';
@@ -52,6 +52,7 @@ function trafficLevelClass(level) {
   if (l.includes('υψηλ') || l.includes('έντον') || l.includes('heavy') || l.includes('bad')) return 'bad';
   return 'medium';
 }
+
 function speedClass(speed) {
   if (speed >= 35) return 'good';
   if (speed >= 20) return 'medium';
@@ -90,6 +91,26 @@ function getLocation() {
       { enableHighAccuracy: false, timeout: 5000, maximumAge: 120000 }
     );
   });
+}
+
+// --- Επαναφορά συναρτήσεων για Φαρμακεία ---
+function getDistance(lat1, lon1, lat2, lon2) {
+    if (!lat1 || !lon1 || !lat2 || !lon2) return 9999;
+    const R = 6371; const dLat = (lat2 - lat1) * Math.PI / 180; const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
+    return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)));
+}
+
+function isOpenNow(hoursString) {
+    if (!hoursString) return true;
+    const now = new Date(); const currentMinutes = now.getHours() * 60 + now.getMinutes();
+    let [openStr, closeStr] = hoursString.split(',')[0].trim().split('-');
+    if (!openStr || !closeStr) return true;
+    let [openH, openM] = openStr.split(':').map(Number); let [closeH, closeM] = closeStr.split(':').map(Number);
+    if (closeH === 0 && closeM === 0) closeH = 24; 
+    const openMinutes = openH * 60 + openM; const closeMinutes = closeH * 60 + closeM;
+    if (closeMinutes < openMinutes) return currentMinutes >= openMinutes || currentMinutes <= closeMinutes;
+    return currentMinutes >= openMinutes && currentMinutes < closeMinutes;
 }
 
 async function loadWeather() {
@@ -164,7 +185,6 @@ async function loadTrafficHome() {
     $('#label-yellow').textContent = yPct + '%';
     $('#label-orange').textContent = rPct + '%';
 
-    // ALERT CARD FIX
     const alertCard = $('#main-alert-card');
     if (incRes && incRes.ok) {
       const incData = await incRes.json();
@@ -273,18 +293,64 @@ async function loadHealth(type = 'pharmacies') {
     if (type === 'pharmacies') {
       const res = await fetch(`${API_BASE}/api/health`);
       const data = await res.json();
-      const list = data.pharmacies || [];
-      if (list.length === 0) { container.innerHTML = '<div class="empty-state">Δεν βρέθηκαν εφημερεύοντα φαρμακεία.</div>'; return; }
-      container.innerHTML = list.map(p => `
-        <div class="list-item"><div class="list-item-main"><div class="list-item-title">${p.name}</div><div class="list-item-sub">${p.address || ''}<br>${p.hours || ''}</div></div><div class="list-item-right">${p.phone ? `<a href="tel:${p.phone}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></a>` : ''}</div></div>
-      `).join('');
+      let list = data.pharmacies || [];
+      
+      // Φιλτράρουμε μόνο τα ανοιχτά (αν δεν υπάρχει η ώρα, τα κρατάμε)
+      list = list.filter(p => isOpenNow(p.hours));
+
+      // Υπολογίζουμε την απόσταση
+      list.forEach(p => { p.distance = getDistance(userLat, userLng, p.lat, p.lon); });
+      
+      // Ταξινομούμε με βάση την απόσταση
+      list.sort((a, b) => a.distance - b.distance);
+      
+      // Παίρνουμε τα 10 κοντινότερα
+      list = list.slice(0, 10);
+
+      if (list.length === 0) { container.innerHTML = '<div class="empty-state">Δεν βρέθηκαν ανοιχτά εφημερεύοντα φαρμακεία.</div>'; return; }
+
+      container.innerHTML = list.map(p => {
+        const distText = p.distance === 9999 ? "Κοντά" : (p.distance < 1 ? `${Math.round(p.distance * 1000)} μ.` : `${p.distance.toFixed(1)} χλμ.`);
+        const mapLink = p.lat && p.lon ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" style="display:inline-block; margin-top:6px; font-size:0.75rem; color:var(--primary); font-weight:600; text-decoration:none;">Οδηγίες Χάρτη</a>` : '';
+        
+        return `
+        <div class="list-item">
+          <div class="list-item-main">
+            <div class="list-item-title">${p.name}</div>
+            <div class="list-item-sub">${p.address || ''}<br>${p.hours || ''}<br>${mapLink}</div>
+          </div>
+          <div class="list-item-right" style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
+            <span style="background:#E0F2FE; color:#0369A1; padding:4px 10px; border-radius:12px; font-size:0.75rem; font-weight:600; white-space:nowrap;">${distText}</span>
+            ${p.phone ? `<a href="tel:${p.phone}" style="color:var(--primary);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></a>` : ''}
+          </div>
+        </div>
+        `;
+      }).join('');
     } else {
       const res = await fetch(`${API_BASE}/api/hospitals`);
       const data = await res.json();
-      const list = data.hospitals || [];
-      container.innerHTML = list.map(h => `
-        <div class="list-item"><div class="list-item-main"><div class="list-item-title">${h.name}</div><div class="list-item-sub">${h.address || ''}<br>${(h.specialties || []).join(' · ')}</div></div><div class="list-item-right">${h.phone ? `<a href="tel:${h.phone}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></a>` : ''}</div></div>
-      `).join('');
+      let list = data.hospitals || [];
+      
+      list.forEach(h => { h.distance = getDistance(userLat, userLng, h.lat, h.lon); });
+      list.sort((a, b) => a.distance - b.distance);
+
+      container.innerHTML = list.map(h => {
+        const distText = h.distance === 9999 ? "" : (h.distance < 1 ? `${Math.round(h.distance * 1000)} μ.` : `${h.distance.toFixed(1)} χλμ.`);
+        const mapLink = h.lat && h.lon ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lon}" target="_blank" style="display:inline-block; margin-top:6px; font-size:0.75rem; color:var(--primary); font-weight:600; text-decoration:none;">Οδηγίες Χάρτη</a>` : '';
+
+        return `
+        <div class="list-item">
+          <div class="list-item-main">
+            <div class="list-item-title">${h.name}</div>
+            <div class="list-item-sub">${h.address || ''}<br>${(h.specialties || []).join(' · ')}<br>${mapLink}</div>
+          </div>
+          <div class="list-item-right" style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
+            ${distText ? `<span style="background:#E0F2FE; color:#0369A1; padding:4px 10px; border-radius:12px; font-size:0.75rem; font-weight:600; white-space:nowrap;">${distText}</span>` : ''}
+            ${h.phone ? `<a href="tel:${h.phone}" style="color:var(--primary);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></a>` : ''}
+          </div>
+        </div>
+        `;
+      }).join('');
     }
   } catch (e) { container.innerHTML = '<div class="empty-state">Σφάλμα φόρτωσης.</div>'; }
 }
