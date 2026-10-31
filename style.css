@@ -28,7 +28,6 @@ html, body {
 }
 
 body {
-  padding-bottom: calc(100px + var(--safe-bottom));
   max-width: 480px;
   margin: 0 auto;
 }
@@ -74,7 +73,12 @@ body {
   border: 2px solid var(--primary);
 }
 
-.main-content { padding: 16px; }
+/* Εδώ έγινε η μαγική διόρθωση: 110px padding-bottom για να μην κόβεται τίποτα */
+.main-content { 
+  padding: 16px; 
+  padding-bottom: 110px; 
+}
+
 .tab-content { display: none; animation: fadeIn 0.2s ease; }
 .tab-content.active { display: block; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
@@ -120,7 +124,7 @@ body {
 .traffic-bar-labels { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-muted); }
 
 .alert-card { display: flex; gap: 12px; background: #FEF2F2; border: 1px solid #FECACA; }
-.alert-card[hidden] { display: none !important; } /* Κρύβει εντελώς την κάρτα όταν δεν υπάρχει τροχαίο */
+.alert-card[hidden] { display: none !important; }
 .alert-icon { flex-shrink: 0; }
 .alert-body h4 { font-size: 0.95rem; font-weight: 600; color: #B91C1C; margin-bottom: 4px; }
 .alert-body p { font-size: 0.85rem; color: #7F1D1D; margin-bottom: 8px; line-height: 1.4; }
@@ -154,9 +158,19 @@ body {
 .qa-btn > span:last-child { font-size: 0.7rem; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; text-align: center; }
 
 .bottom-nav {
-  position: fixed; bottom: 0; left: 0; right: 0; max-width: 480px; margin: 0 auto;
-  background: white; border-top: 1px solid var(--border); display: flex; justify-content: space-around;
-  padding: 8px 0 calc(8px + var(--safe-bottom)); z-index: 100; box-shadow: 0 -2px 10px rgba(0,0,0,0.04);
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  max-width: 480px;
+  margin: 0 auto;
+  background: white;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: space-around;
+  padding: 8px 0 calc(8px + var(--safe-bottom));
+  z-index: 100;
+  box-shadow: 0 -2px 10px rgba(0,0,0,0.04);
 }
 .nav-item { background: none; border: none; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 0.68rem; color: var(--text-muted); padding: 4px 12px; cursor: pointer; min-width: 64px; }
 .nav-item.active { color: var(--primary); font-weight: 600; }
