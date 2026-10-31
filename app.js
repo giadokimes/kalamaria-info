@@ -1,377 +1,405 @@
+/**
+ * Καλαμαριά-info – Frontend
+ * Version 1.5 – Merged Grok UI with Worker fixes
+ */
+
 const API_BASE = 'https://kalamaria-api.sinoriakos.workers.dev';
-let latestIncident = null;
-let userLocation = { lat: 40.5816, lng: 22.9517 }; // κέντρο Καλαμαριάς
-let workLocation = JSON.parse(localStorage.getItem('workLocation')) || null;
 
-// XSS Protection
-function esc(str) {
-    if (!str) return '';
-    return str.replace(/[&<>'"]/g, tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag]));
+let userLat = 40.5816;
+let userLng = 22.9517;
+let deferredPrompt = null;
+
+function $(sel) { return document.querySelector(sel); }
+function $$(sel) { return document.querySelectorAll(sel); }
+
+function formatTime(dateStr) {
+  if (!dateStr) return '—';
+  try {
+    return new Date(dateStr).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' });
+  } catch { return '—'; }
 }
 
-function switchTab(tabId, el) {
-    document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
-    document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
-    document.getElementById('view-' + tabId).classList.add('active');
-    if (el) el.classList.add('active');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+function setGreeting() {
+  const h = new Date().getHours();
+  let text = 'Καλημέρα!';
+  if (h >= 12 && h < 17) text = 'Καλό μεσημέρι!';
+  else if (h >= 17 && h < 22) text = 'Καλό απόγευμα!';
+  else if (h >= 22 || h < 5) text = 'Καλό βράδυ!';
+  const el = $('#greeting-text');
+  if (el) el.textContent = text;
 }
 
-function toggleDarkMode() {
-    const isDark = document.getElementById('dark-mode-toggle').checked;
-    document.body.classList.toggle('dark-mode', isDark);
-    localStorage.setItem('darkMode', isDark ? 'enabled' : 'disabled');
+// Αντικατάσταση emojis με SVG (Zero Emojis Rule)
+function weatherCodeToIcon(code) {
+  const svgSun = `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#EAB308" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`;
+  const svgCloud = `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`;
+  const svgRain = `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></svg>`;
+  
+  if (code === 0) return { icon: svgSun, text: 'Αίθριος' };
+  if (code <= 3) return { icon: svgCloud.replace('#6B7280','#EAB308'), text: 'Μερικώς συννεφιασμένο' }; // Sun behind cloud
+  if (code <= 48) return { icon: svgCloud, text: 'Ομίχλη' };
+  if (code <= 67) return { icon: svgRain, text: 'Βροχή' };
+  if (code <= 77) return { icon: svgRain.replace('#3B82F6','#E5E7EB'), text: 'Χιόνι' };
+  if (code <= 82) return { icon: svgRain, text: 'Μπόρες' };
+  if (code <= 99) return { icon: svgRain.replace('#3B82F6','#EAB308'), text: 'Καταιγίδα' };
+  return { icon: svgCloud, text: '—' };
 }
 
-if (localStorage.getItem('darkMode') === 'enabled') {
-    document.body.classList.add('dark-mode');
-    const toggle = document.getElementById('dark-mode-toggle');
-    if (toggle) toggle.checked = true;
+function trafficLevelClass(level) {
+  if (!level) return 'medium';
+  const l = level.toLowerCase();
+  if (l.includes('ελεύθερ') || l.includes('καλ') || l.includes('good') || l.includes('low')) return 'good';
+  if (l.includes('υψηλ') || l.includes('έντον') || l.includes('heavy') || l.includes('bad')) return 'bad';
+  return 'medium';
+}
+function speedClass(speed) {
+  if (speed >= 35) return 'good';
+  if (speed >= 20) return 'medium';
+  return 'bad';
 }
 
-function toggleMenu(e) {
-    if (e) e.preventDefault();
-    document.getElementById('drawer').classList.toggle('hidden');
-    document.getElementById('drawer-overlay').classList.toggle('hidden');
+function showView(viewName) {
+  $$('.tab-content').forEach(t => t.classList.remove('active'));
+  $$('.nav-item').forEach(n => n.classList.remove('active'));
+  const target = $(`#view-${viewName}`);
+  if (target) target.classList.add('active');
+  const navBtn = $(`.nav-item[data-view="${viewName}"]`);
+  if (navBtn) navBtn.classList.add('active');
+
+  if (viewName === 'transit') loadOasthLive();
+  if (viewName === 'news') loadNews();
+  if (viewName === 'health') loadHealth('pharmacies');
+  if (viewName === 'airport') loadAirport('arrivals');
 }
 
-async function saveWorkAddress() {
-    const input = document.getElementById('work-address-input').value;
-    const status = document.getElementById('work-address-status');
-    if (!input) return;
-
-    status.innerText = 'Αναζήτηση...';
-    status.style.color = 'var(--text-muted)';
-
-    try {
-        const res = await fetch(`${API_BASE}/api/geocode?q=${encodeURIComponent(input)}`);
-        const data = await res.json();
-        
-        if (data.success) {
-            workLocation = { lat: data.lat, lon: data.lon, address: data.address };
-            localStorage.setItem('workLocation', JSON.stringify(workLocation));
-            status.innerText = 'Αποθηκεύτηκε!';
-            status.style.color = '#2ecc71';
-            document.getElementById('work-address-input').value = data.address;
-            
-            document.getElementById('work-route-card').classList.remove('hidden');
-            fetchWorkRoute();
-        } else {
-            status.innerText = 'Δεν βρέθηκε. Δοκιμάστε ξανά.';
-            status.style.color = '#e74c3c';
-        }
-    } catch (e) {
-        status.innerText = 'Σφάλμα δικτύου.';
-        status.style.color = '#e74c3c';
-    }
-}
-
-if (workLocation) {
-    document.getElementById('work-route-card').classList.remove('hidden');
-    document.getElementById('work-address-input').value = workLocation.address || '';
-}
-
-async function fetchWorkRoute() {
-    if (!workLocation) return;
-    const container = document.getElementById('work-route-content');
-    try {
-        const res = await fetch(`${API_BASE}/api/route-single?startLat=${userLocation.lat}&startLng=${userLocation.lng}&endLat=${workLocation.lat}&endLng=${workLocation.lon}`);
-        const data = await res.json();
-        if (data.success) {
-            container.innerHTML = `
-                <div style="font-size: 2.5rem; font-weight: bold; color: var(--primary-color);">${data.time_min}<span style="font-size: 1.2rem; color: var(--text-muted);">'</span></div>
-                <div style="font-size: 0.9rem; color: var(--text-muted); margin-top: 5px;">${data.distance_km} χλμ • ${workLocation.address.split(',')[0]}</div>
-            `;
-        } else { container.innerHTML = '<p class="helper-text">Αδυναμία υπολογισμού.</p>'; }
-    } catch (e) { container.innerHTML = '<p class="helper-text">Σφάλμα.</p>'; }
-}
-
-async function fetchWeather() {
-    const container = document.getElementById('weather-content');
-    const timeEl = document.getElementById('weather-time');
-    try {
-        const res = await fetch(`${API_BASE}/api/weather`);
-        const data = await res.json();
-        container.innerHTML = `
-            <div class="weather-main">
-                <div class="temp-large">${data.current.temperature_2m}°C</div>
-                <div class="weather-details">
-                    <p>Υγρασία: <strong>${data.current.relative_humidity_2m}%</strong></p>
-                    <p>Άνεμος: <strong>${data.current.wind_speed_10m} km/h</strong></p>
-                </div>
-            </div>
-        `;
-        timeEl.innerText = `Ενημέρωση: ${data.current.time.split('T')[1]}`;
-    } catch (e) { container.innerHTML = `<p>Αδυναμία.</p>`; }
-}
-
-async function fetchRoutes() {
-    const container = document.getElementById('routes-content');
-    try {
-        const res = await fetch(`${API_BASE}/api/routes?lat=${userLocation.lat}&lng=${userLocation.lng}`);
-        const data = await res.json();
-        if (data.success) {
-            let html = '';
-            data.routes.forEach(r => {
-                if (!r.error) {
-                    html += `<div class="route-item"><div class="route-name">${r.name}</div><div class="route-time">${r.time_min}'</div><div class="route-dist">${r.distance_km} χλμ</div></div>`;
-                }
-            });
-            container.innerHTML = html;
-        }
-    } catch (e) { container.innerHTML = '<p>Σφάλμα.</p>'; }
-}
-
-async function fetchTrafficIncidents() {
-    try {
-        const res = await fetch(`${API_BASE}/api/traffic/incidents`);
-        const data = await res.json();
-        if (data.success && data.incidents.length > 0) {
-            latestIncident = data.incidents[0]; 
-            const banner = document.getElementById('alert-ticker');
-            const tickerText = document.getElementById('ticker-text');
-            if (banner.classList.contains('hidden')) {
-                tickerText.innerHTML = `<strong>ΤΡΟΧΑΙΟ:</strong> <a href="${latestIncident.url}" target="_blank" style="color:white;">${esc(latestIncident.title)}</a>`;
-                banner.classList.remove('hidden');
-            }
-            fetchTraffic(); 
-        }
-    } catch (e) {}
-}
-
-async function fetchTraffic() {
-    const container = document.getElementById('traffic-content');
-    try {
-        const res = await fetch(`${API_BASE}/api/traffic`);
-        const data = await res.json();
-        if (data.error) { container.innerHTML = `<p style="color: #e74c3c;">Μη διαθέσιμο.</p>`; return; }
-        if (data.summary) {
-            const { overallLevel, details } = data.summary;
-            let statusText = overallLevel === 'high' ? "Αυξημένη κίνηση" : (overallLevel === 'medium' ? "Μέτρια κίνηση" : "Ομαλή ροή");
-            let statusColor = overallLevel === 'high' ? "#e74c3c" : (overallLevel === 'medium' ? "#f39c12" : "#2ecc71");
-            let detailsHtml = '<div style="margin-top: 10px; display: flex; flex-direction: column; gap: 5px;">';
-            details.forEach(d => {
-                const col = d.level === 'high' ? '#e74c3c' : (d.level === 'medium' ? '#f39c12' : '#2ecc71');
-                detailsHtml += `<div style="display:flex; justify-content:space-between; font-size:0.85rem; border-bottom:1px solid var(--border-color); padding-bottom:3px;"><span>${d.name}</span><span style="color: ${col}; font-weight: bold;">${d.currentSpeed} km/h</span></div>`;
-            });
-            detailsHtml += '</div>';
-            
-            let alertHtml = '';
-            if (latestIncident) {
-                alertHtml = `<div class="traffic-alert"><p>Έκτακτη Ειδοποίηση</p><a href="${latestIncident.url}" target="_blank">${esc(latestIncident.title)}</a><small>${new Date(latestIncident.published_at).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' })}</small></div>`;
-            }
-            
-            container.innerHTML = alertHtml + `<div style="text-align: center; padding: 10px 0;"><h3 style="color: ${statusColor}; font-size: 1.3rem; margin-bottom: 10px;">${statusText}</h3>${detailsHtml}</div>`;
-        }
-    } catch (e) { container.innerHTML = `<p>Αδυναμία.</p>`; }
-}
-
-async function fetchHospitals() {
-    const container = document.getElementById('hospitals-content');
-    try {
-        const res = await fetch(`${API_BASE}/api/hospitals`);
-        const data = await res.json();
-        if (data.hospitals && data.hospitals.length > 0) {
-            let html = '<ul class="eq-list">';
-            data.hospitals.forEach(h => {
-                const specHtml = h.specialties ? `<div style="margin-top: 8px;"><span class="badge" style="display: inline-block; font-size: 0.7rem;">${Array.isArray(h.specialties) ? h.specialties.join(', ') : h.specialties}</span></div>` : '';
-                const phoneHtml = h.phone ? `<br><small>Τηλ: <a href="tel:${h.phone}">${h.phone}</a></small>` : '';
-                const mapLink = h.lat && h.lon ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lon}" target="_blank" style="display:inline-block; margin-top:5px; font-size:0.8rem; color:var(--primary-color);">Οδηγίες Χάρτη</a>` : '';
-                html += `<li><div class="eq-info"><strong>${h.name}</strong><br><small>${h.address}</small>${phoneHtml}${specHtml}${mapLink}</div></li>`;
-            });
-            container.innerHTML = html + '</ul>';
-        }
-    } catch (e) { container.innerHTML = `<p>Αδυναμία.</p>`; }
-}
-
-async function fetchAirport() {
-    const container = document.getElementById('airport-content');
-    try {
-        const res = await fetch(`${API_BASE}/api/airport`);
-        const data = await res.json();
-        
-        if (!data.success || (!data.arrivals && !data.departures)) {
-            container.innerHTML = '<p>Φόρτωση δεδομένων...</p>'; 
-            return;
-        }
-
-        let html = '';
-        
-        const renderFlights = (flights, title) => {
-            if (!flights || flights.length === 0) return '';
-            let out = `<h3 style="font-size: 0.9rem; color: var(--primary-color); margin-bottom: 10px; margin-top: 10px;">${title}</h3><ul class="eq-list" style="margin-bottom: 15px;">`;
-            
-            flights.forEach(f => {
-                const flightNo = f.fnr || '—';
-                const airline = f.alname || f.al || '—';
-                const dest = f.apname; 
-                
-                const destLabel = (title === 'Αφίξεις' ? 'Από' : 'Προς');
-                const destHtml = (dest && dest.trim() !== '') ? `<small>${destLabel}: ${dest}</small>` : '';
-                
-                let timeStr = f.esti || f.sched || '—';
-                if (timeStr.includes(' ')) {
-                    timeStr = timeStr.split(' ')[1].substring(0, 5);
-                }
-                
-                if (timeStr === '00:00') {
-                    timeStr = 'Τώρα';
-                }
-
-                const status = f.status || '';
-                
-                out += `
-                <li style="align-items: flex-start;">
-                    <div class="eq-info">
-                        <strong>${airline} ${flightNo}</strong><br>
-                        ${destHtml}
-                        ${status ? `<br><small style="color: #e74c3c; font-weight: bold;">${status}</small>` : ''}
-                    </div>
-                    <div style="text-align:right; padding-left: 10px;">
-                        <strong style="color: var(--primary-color); font-size: 1.1rem; white-space: nowrap;">${timeStr}</strong>
-                    </div>
-                </li>`;
-            });
-            out += '</ul>';
-            return out;
-        };
-
-        html += renderFlights(data.arrivals, 'Αφίξεις');
-        html += renderFlights(data.departures, 'Αναχωρήσεις');
-
-        if (html === '') html = '<p>Δεν υπάρχουν προγραμματισμένες πτήσεις αυτή τη στιγμή.</p>';
-        container.innerHTML = html;
-
-    } catch (e) { 
-        container.innerHTML = `<p>Αδυναμία φόρτωσης.</p>`; 
-    }
-}
-
-async function fetchNews() {
-    const container = document.getElementById('news-content');
-    try {
-        const res = await fetch(`${API_BASE}/api/news`);
-        const data = await res.json();
-        if (data.items && data.items.length > 0) {
-            let html = '<ul class="eq-list" style="gap: 8px;">';
-            data.items.slice(0, 4).forEach(item => {
-                const dateStr = item.date ? new Date(item.date).toLocaleDateString('el-GR', { day: '2-digit', month: 'short' }) : '';
-                html += `<li style="display: block; padding-bottom: 8px;"><div class="eq-info"><a href="${item.link}" target="_blank" style="text-decoration: none; color: var(--primary-color); font-weight: bold; display: block; margin-bottom: 3px; font-size: 0.85rem;">${esc(item.title)}</a><small style="color: var(--text-muted); display: block; font-size: 0.7rem;">${dateStr}</small></div></li>`;
-            });
-            container.innerHTML = html + '</ul>';
-        }
-    } catch (e) {}
-}
-
-async function findNearbyStops() {
-    const container = document.getElementById('transit-content');
-    container.innerHTML = '<p>Εντοπισμός θέσης και αναζήτηση αφίξεων...</p>';
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-        try {
-            userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-            const res = await fetch(`${API_BASE}/api/oasth/live?lat=${userLocation.lat}&lng=${userLocation.lng}`);
-            const data = await res.json();
-            
-            if (data.success && data.stops.length > 0) {
-                let html = '<button onclick="findNearbyStops()" class="primary-btn" style="margin-bottom: 15px;">Ανανέωση</button>';
-                
-                data.stops.forEach(stop => {
-                    const distText = stop.distance ? `(${stop.distance} μ.)` : '';
-                    html += `<h3 style="font-size: 0.95rem; color: var(--primary-color); margin: 15px 0 5px 0;">Στάση: ${esc(stop.stopName)} <span style="font-size: 0.75rem; color: var(--text-muted);">${distText}</span></h3>`;
-                    
-                    if (stop.arrivals.length > 0) {
-                        html += '<ul class="eq-list" style="margin-bottom: 10px;">';
-                        stop.arrivals.forEach(arr => {
-                            const timeText = arr.minutes === 0 ? 'Τώρα' : `${arr.minutes}′`;
-                            html += `<li><div class="eq-info"><strong>Γραμμή ${esc(arr.line)}</strong></div><div><span class="eq-mag" style="background-color: ${arr.minutes <= 3 ? '#2ecc71' : (arr.minutes <= 10 ? '#f39c12' : '#0047ab')};">${timeText}</span></div></li>`;
-                        });
-                        html += '</ul>';
-                    } else {
-                        html += '<p class="helper-text" style="margin-bottom: 15px;">Δεν υπάρχουν προγραμματισμένα δρομολόγια.</p>';
-                    }
-                });
-                
-                container.innerHTML = html;
-            } else { 
-                container.innerHTML = '<p>Δεν βρέθηκαν κοντινές στάσεις ή τα δεδομένα δεν είναι διαθέσιμα.</p>'; 
-            }
-        } catch (e) { 
-            container.innerHTML = '<p>Σφάλμα κατά τη λήψη των αφίξεων.</p>'; 
-        }
-    }, () => { container.innerHTML = '<p>Απαιτείται άδεια τοποθεσίας για εύρεση στάσεων.</p>'; });
-}
-
-function getDistance(lat1, lon1, lat2, lon2) {
-    if (!lat1 || !lon1 || !lat2 || !lon2) return 9999;
-    const R = 6371; const dLat = (lat2 - lat1) * Math.PI / 180; const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
-    return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)));
-}
-
-function isOpenNow(hoursString) {
-    const now = new Date(); const currentMinutes = now.getHours() * 60 + now.getMinutes();
-    let [openStr, closeStr] = hoursString.split(',')[0].trim().split('-');
-    if (!openStr || !closeStr) return false;
-    let [openH, openM] = openStr.split(':').map(Number); let [closeH, closeM] = closeStr.split(':').map(Number);
-    if (closeH === 0 && closeM === 0) closeH = 24; 
-    const openMinutes = openH * 60 + openM; const closeMinutes = closeH * 60 + closeM;
-    if (closeMinutes < openMinutes) return currentMinutes >= openMinutes || currentMinutes <= closeMinutes;
-    return currentMinutes >= openMinutes && currentMinutes < closeMinutes;
-}
-
-async function findNearest() {
-    const container = document.getElementById('duty-content');
-    container.innerHTML = '<p>Εντοπισμός...</p>';
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-        try {
-            userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-            const res = await fetch(`${API_BASE}/api/health`);
-            const data = await res.json();
-            const openPharmacies = data.pharmacies.filter(p => isOpenNow(p.hours));
-            openPharmacies.forEach(p => { p.distance = getDistance(userLocation.lat, userLocation.lng, p.lat, p.lon); });
-            openPharmacies.sort((a, b) => a.distance - b.distance);
-            const nearest = openPharmacies.slice(0, 5);
-
-            if (nearest.length > 0) {
-                let html = '<button onclick="findNearest()" class="primary-btn" style="margin-bottom: 15px;">Ανανέωση</button><ul class="eq-list">';
-                nearest.forEach(p => {
-                    const distText = p.distance === 9999 ? "Κοντά" : (p.distance < 1 ? `${Math.round(p.distance * 1000)} μ.` : `${p.distance.toFixed(1)} χλμ.`);
-                    const mapLink = p.lat && p.lon ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" style="display:inline-block; margin-top:5px; font-size:0.8rem; color:var(--primary-color);">Οδηγίες Χάρτη</a>` : '';
-                    html += `<li><div class="eq-info"><strong>${p.name}</strong><br><small>${p.address}</small><br><small>Τηλ: <a href="tel:${p.phone}">${p.phone}</a></small>${mapLink}</div><div style="text-align:right; min-width: 80px;"><span class="eq-mag">${distText}</span><br><small style="color:var(--text-muted); font-size:0.75rem;">${p.hours}</small></div></li>`;
-                });
-                container.innerHTML = html + '</ul>';
-            } else { container.innerHTML = '<p>Δεν βρέθηκαν ανοιχτά φαρμακεία.</p>'; }
-        } catch (e) { container.innerHTML = '<p>Σφάλμα.</p>'; }
-    }, () => { container.innerHTML = '<p>Απαιτείται άδεια.</p>'; });
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-    if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition((pos) => {
-            userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-            fetchRoutes(); fetchWorkRoute();
-        }, () => { fetchRoutes(); fetchWorkRoute(); });
-    } else {
-        fetchRoutes(); fetchWorkRoute();
-    }
-
-    fetchTrafficIncidents().then(() => { 
-        fetchWeather(); 
-        fetchTraffic(); 
-        fetchHospitals(); 
-        fetchAirport(); 
-        fetchNews(); 
+function initNavigation() {
+  $$('.nav-item, .qa-btn, .menu-item[data-view]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const view = btn.dataset.view;
+      if (view) { e.preventDefault(); showView(view); }
     });
-    
-    setInterval(() => { 
-        fetchWeather(); 
-        fetchTraffic(); 
-        fetchAirport(); 
-        fetchNews(); 
-        fetchTrafficIncidents(); 
-        fetchRoutes(); 
-        fetchWorkRoute();
-    }, 300000);
-    
-    if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+  });
+}
+
+function getLocation() {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) { resolve({ lat: userLat, lng: userLng }); return; }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { userLat = pos.coords.latitude; userLng = pos.coords.longitude; resolve({ lat: userLat, lng: userLng }); },
+      () => resolve({ lat: userLat, lng: userLng }),
+      { enableHighAccuracy: false, timeout: 5000, maximumAge: 120000 }
+    );
+  });
+}
+
+async function loadWeather() {
+  try {
+    const res = await fetch(`${API_BASE}/api/weather`);
+    const data = await res.json();
+    const c = data.current;
+    if (!c) throw new Error('No current');
+    const { icon, text } = weatherCodeToIcon(c.weather_code);
+
+    $('#weather-temp').textContent = Math.round(c.temperature_2m) + '°';
+    $('#weather-icon').innerHTML = icon;
+    $('#weather-text').textContent = text;
+    $('#weather-humidity').textContent = c.relative_humidity_2m ?? '--';
+    $('#weather-wind').textContent = Math.round(c.speed_10m ?? c.wind_speed_10m ?? 0);
+  } catch (e) {
+    $('#weather-text').textContent = 'Μη διαθέσιμο';
+  }
+}
+
+async function loadTrafficHome() {
+  try {
+    const [trafficRes, incRes, routesRes] = await Promise.all([
+      fetch(`${API_BASE}/api/traffic`).catch(() => null),
+      fetch(`${API_BASE}/api/traffic/incidents`).catch(() => null),
+      fetch(`${API_BASE}/api/routes?lat=${userLat}&lng=${userLng}`).catch(() => null)
+    ]);
+
+    let levelText = 'Μέτρια κίνηση';
+    let avgSpeed = 0;
+    let green = 0, yellow = 0, red = 0, total = 0;
+
+    if (trafficRes && trafficRes.ok) {
+      const traffic = await trafficRes.json();
+      if (traffic.summary) {
+        const { overallLevel, details } = traffic.summary;
+        
+        // Υπολογισμός ποσοστών από τα details (5 δρόμοι)
+        details.forEach(d => {
+          total++;
+          if (d.level === 'low') green++;
+          else if (d.level === 'medium') yellow++;
+          else if (d.level === 'high') red++;
+          avgSpeed += (d.currentSpeed || 0);
+          
+          // Ενημέρωση των δρόμων στο UI
+          const name = (d.name || '').toLowerCase();
+          const speed = d.currentSpeed;
+          if (name.includes('πασσαλίδη')) updateRoadSpeed('speed-passalidi', speed);
+          else if (name.includes('αντιστάσεως')) updateRoadSpeed('speed-antistaseos', speed);
+          else if (name.includes('ανδριανουπόλεως')) updateRoadSpeed('speed-andrianoupoleos', speed);
+          else if (name.includes('όλγας')) updateRoadSpeed('speed-olgass', speed);
+          else if (name.includes('γεωργικής')) updateRoadSpeed('speed-georgikis', speed);
+        });
+
+        avgSpeed = total > 0 ? Math.round(avgSpeed / total) : 0;
+        levelText = overallLevel === 'high' ? 'Αυξημένη κίνηση' : (overallLevel === 'medium' ? 'Μέτρια κίνηση' : 'Ομαλή ροή');
+      }
+    }
+
+    const levelEl = $('#traffic-level-text');
+    levelEl.textContent = levelText;
+    levelEl.className = 'level-text ' + trafficLevelClass(levelText);
+    $('#traffic-avg-speed').textContent = avgSpeed;
+
+    // Ποσοστά μπάρας
+    let gPct = total ? Math.round((green/total)*100) : 33;
+    let yPct = total ? Math.round((yellow/total)*100) : 33;
+    let rPct = total ? Math.round((red/total)*100) : 34;
+
+    $('#bar-green').style.width = gPct + '%';
+    $('#bar-yellow').style.width = yPct + '%';
+    $('#bar-orange').style.width = rPct + '%';
+    $('#label-green').textContent = gPct + '%';
+    $('#label-yellow').textContent = yPct + '%';
+    $('#label-orange').textContent = rPct + '%';
+
+    const alertCard = $('#main-alert-card');
+    if (incRes && incRes.ok) {
+      const incData = await incRes.json();
+      if (incData.incidents && incData.incidents.length > 0) {
+        const alert = incData.incidents[0];
+        $('#alert-title').textContent = alert.title || 'Πρόβλημα κυκλοφορίας';
+        $('#alert-desc').textContent = 'Κυκλοφοριακή συμφόρηση στην περιοχή. Αποφύγετε τη διαδρομή αν είναι δυνατόν.';
+        $('#alert-time').textContent = formatTime(alert.published_at);
+        alertCard.hidden = false;
+        $('#notif-badge').hidden = false;
+      } else { alertCard.hidden = true; }
+    } else { alertCard.hidden = true; }
+
+    if (routesRes && routesRes.ok) {
+      const routesData = await routesRes.json();
+      if (routesData.success && Array.isArray(routesData.routes)) {
+        const center = routesData.routes.find(r => /αριστοτέλ|χάνθ|κέντρο|aristotel/i.test(r.name));
+        const airport = routesData.routes.find(r => /αεροδρόμ|airport|skg/i.test(r.name));
+
+        if (center) {
+          $('#time-center').textContent = center.time_min + ' λεπτά';
+          const tag = $('#tag-center');
+          tag.textContent = center.time_min > 18 ? 'Αυξημένη' : 'Μέτρια';
+          tag.className = 'tag ' + (center.time_min > 18 ? 'tag-high' : 'tag-medium');
+        }
+        if (airport) {
+          $('#time-airport').textContent = airport.time_min + ' λεπτά';
+          const tag = $('#tag-airport');
+          tag.textContent = airport.time_min > 25 ? 'Αυξημένη' : 'Μέτρια';
+          tag.className = 'tag ' + (airport.time_min > 25 ? 'tag-high' : 'tag-medium');
+        }
+      }
+    }
+  } catch (e) { console.error('Traffic home error', e); }
+}
+
+function updateRoadSpeed(id, speed) {
+  const el = document.getElementById(id);
+  if (!el || speed == null) return;
+  el.textContent = Math.round(speed) + ' χλμ/ώ';
+  el.className = 'road-speed ' + speedClass(speed);
+}
+
+async function loadOasthLive() {
+  const container = $('#oasth-live-content');
+  if (!container) return;
+  container.innerHTML = '<p class="loading-text">Φόρτωση αφίξεων...</p>';
+
+  try {
+    const { lat, lng } = await getLocation();
+    const res = await fetch(`${API_BASE}/api/oasth/live?lat=${lat}&lng=${lng}`);
+    const data = await res.json();
+
+    if (!data.success || !data.stops || data.stops.length === 0) {
+      container.innerHTML = `<div class="empty-state">${data.error || 'Δεν βρέθηκαν κοντινές στάσεις.'}</div>`;
+      return;
+    }
+
+    let html = '';
+    data.stops.forEach(stop => {
+      const arrivalsHtml = (stop.arrivals && stop.arrivals.length)
+        ? stop.arrivals.map(a => `<div class="arrival-chip"><span class="line-badge">${a.line || '?'}</span><span>${a.minutes}′</span></div>`).join('')
+        : '<span class="list-item-sub">Καμία άφιξη σε λίγο</span>';
+
+      html += `
+        <div class="stop-card">
+          <div class="stop-header"><span class="stop-name">${stop.stopName}</span><span class="stop-dist">${stop.distance} μ</span></div>
+          <div class="arrivals-row">${arrivalsHtml}</div>
+        </div>`;
+    });
+
+    container.innerHTML = html;
+    const upd = $('#oasth-updated');
+    if (upd) upd.textContent = 'Ενημ. ' + new Date().toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' });
+  } catch (e) {
+    container.innerHTML = '<div class="empty-state">Σφάλμα φόρτωσης αφίξεων.</div>';
+  }
+}
+
+async function loadNews() {
+  const container = $('#news-content');
+  if (!container) return;
+  container.innerHTML = '<p class="loading-text">Φόρτωση νέων...</p>';
+  try {
+    const res = await fetch(`${API_BASE}/api/news`);
+    const data = await res.json();
+    const items = data.items || [];
+    if (items.length === 0) { container.innerHTML = '<div class="empty-state">Δεν υπάρχουν πρόσφατα νέα.</div>'; return; }
+    container.innerHTML = items.slice(0, 10).map(item => `
+      <article class="news-card"><a href="${item.link}" target="_blank" rel="noopener"><h3 class="news-title">${item.title}</h3><div class="news-meta">${item.date ? new Date(item.date).toLocaleDateString('el-GR') : ''}</div></a></article>
+    `).join('');
+  } catch (e) { container.innerHTML = '<div class="empty-state">Σφάλμα φόρτωσης νέων.</div>'; }
+}
+
+async function loadHealth(type = 'pharmacies') {
+  const container = $('#health-content');
+  if (!container) return;
+  container.innerHTML = '<p class="loading-text">Φόρτωση...</p>';
+  try {
+    if (type === 'pharmacies') {
+      const res = await fetch(`${API_BASE}/api/health`);
+      const data = await res.json();
+      const list = data.pharmacies || [];
+      if (list.length === 0) { container.innerHTML = '<div class="empty-state">Δεν βρέθηκαν εφημερεύοντα φαρμακεία.</div>'; return; }
+      container.innerHTML = list.map(p => `
+        <div class="list-item"><div class="list-item-main"><div class="list-item-title">${p.name}</div><div class="list-item-sub">${p.address || ''}<br>${p.hours || ''}</div></div><div class="list-item-right">${p.phone ? `<a href="tel:${p.phone}">📞</a>` : ''}</div></div>
+      `).join('');
+    } else {
+      const res = await fetch(`${API_BASE}/api/hospitals`);
+      const data = await res.json();
+      const list = data.hospitals || [];
+      container.innerHTML = list.map(h => `
+        <div class="list-item"><div class="list-item-main"><div class="list-item-title">${h.name}</div><div class="list-item-sub">${h.address || ''}<br>${(h.specialties || []).join(' · ')}</div></div><div class="list-item-right">${h.phone ? `<a href="tel:${h.phone}">📞</a>` : ''}</div></div>
+      `).join('');
+    }
+  } catch (e) { container.innerHTML = '<div class="empty-state">Σφάλμα φόρτωσης.</div>'; }
+}
+
+function initHealthTabs() {
+  $$('.tab-mini[data-health]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      $$('.tab-mini[data-health]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      loadHealth(btn.dataset.health);
+    });
+  });
+}
+
+async function loadAirport(type = 'arrivals') {
+  const container = $('#airport-content');
+  if (!container) return;
+  container.innerHTML = '<p class="loading-text">Φόρτωση πτήσεων...</p>';
+  try {
+    const res = await fetch(`${API_BASE}/api/airport`);
+    const data = await res.json();
+    const list = type === 'arrivals' ? (data.arrivals || []) : (data.departures || []);
+    if (list.length === 0) { container.innerHTML = '<div class="empty-state">Δεν υπάρχουν δεδομένα πτήσεων αυτή τη στιγμή.</div>'; return; }
+
+    container.innerHTML = list.slice(0, 12).map(f => {
+      const flightNo = f.fnr || f.flight || '—';
+      const dest = f.apname || '—';
+      let time = f.esti || f.sched || '—';
+      if (time.includes(' ')) time = time.split(' ')[1].substring(0, 5);
+      if (time === '00:00') time = 'Τώρα';
+      const status = f.status || '';
+      
+      let dotClass = 'gray';
+      if (/προσγει|landed|arrived/i.test(status)) dotClass = 'green';
+      else if (/καθυστ|delay/i.test(status)) dotClass = 'orange';
+      else if (/εν\s*πτή|airborne|departed/i.test(status)) dotClass = 'blue';
+
+      return `
+        <div class="list-item"><div class="list-item-main"><div class="list-item-title">${f.alname || f.al || ''} ${flightNo} · ${dest}</div><div class="list-item-sub"><span class="status-dot ${dotClass}"></span>${status}</div></div><div class="list-item-right">${time}</div></div>
+      `;
+    }).join('');
+  } catch (e) { container.innerHTML = '<div class="empty-state">Σφάλμα φόρτωσης πτήσεων.</div>'; }
+}
+
+function initFlightTabs() {
+  $$('.tab-mini[data-flight]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      $$('.tab-mini[data-flight]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      loadAirport(btn.dataset.flight);
+    });
+  });
+}
+
+function initRoutes() {
+  const btn = $('#btn-calc-route');
+  if (btn) {
+    btn.addEventListener('click', async () => {
+      const to = $('#route-to').value.trim();
+      if (!to) return;
+      const resultCard = $('#route-result-card');
+      const content = $('#route-result-content');
+      resultCard.hidden = false;
+      content.innerHTML = '<p class="loading-text">Υπολογισμός...</p>';
+      try {
+        const geoRes = await fetch(`${API_BASE}/api/geocode?q=${encodeURIComponent(to)}`);
+        const geo = await geoRes.json();
+        if (!geo.success) { content.innerHTML = '<div class="empty-state">Δεν βρέθηκε η διεύθυνση.</div>'; return; }
+        const routeRes = await fetch(`${API_BASE}/api/route-single?startLat=${userLat}&startLng=${userLng}&endLat=${geo.lat}&endLng=${geo.lon}`);
+        const route = await routeRes.json();
+        if (!route.success) { content.innerHTML = '<div class="empty-state">Αδυναμία υπολογισμού διαδρομής.</div>'; return; }
+        content.innerHTML = `<div style="text-align:center;padding:10px 0"><div style="font-size:2rem;font-weight:700;color:var(--primary)">${route.time_min} λεπτά</div><div style="color:var(--text-muted);margin-top:4px">${route.distance_km} χλμ</div><div style="margin-top:12px;font-size:0.9rem">${geo.address || to}</div></div>`;
+      } catch (e) { content.innerHTML = '<div class="empty-state">Σφάλμα.</div>'; }
+    });
+  }
+
+  $$('.dest-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      $('#route-to').value = chip.dataset.name;
+      $('#btn-calc-route').click();
+    });
+  });
+}
+
+function initPWA() {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    const btn = $('#btn-install');
+    if (btn) {
+      btn.hidden = false;
+      btn.addEventListener('click', async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        btn.hidden = true;
+      });
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  setGreeting();
+  initNavigation();
+  initHealthTabs();
+  initFlightTabs();
+  initRoutes();
+  initPWA();
+
+  $('#btn-refresh-traffic')?.addEventListener('click', loadTrafficHome);
+  $('#btn-refresh-oasth')?.addEventListener('click', loadOasthLive);
+  $('#btn-alert-route')?.addEventListener('click', () => showView('routes'));
+
+  // 1. Φόρτωση με προεπιλεγμένη τοποθεσία για να μην "κολλάει"
+  loadWeather();
+  loadTrafficHome();
+
+  // 2. Ενημέρωση αν βρεθεί το GPS
+  await getLocation();
+  loadTrafficHome(); 
 });

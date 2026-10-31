@@ -1,205 +1,335 @@
 <!DOCTYPE html>
 <html lang="el">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Καλαμαριά-info | Δήμος Καλαμαριάς</title>
-    <meta name="theme-color" content="#0047ab">
-    <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="stylesheet" href="style.css">
-    <link rel="manifest" href="manifest.json">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Καλαμαριά-info | Δήμος Καλαμαριάς</title>
+  <meta name="theme-color" content="#0F5B4F">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Η καθημερινότητα της Καλαμαριάς στην τσέπη σου – κίνηση, καιρός, λεωφορεία, φαρμακεία">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-    <!-- Ticker (Banner) -->
-    <div id="alert-ticker" class="ticker hidden">
-        <span class="ticker-label">ΕΚΤΑΚΤΟ:</span>
-        <div class="ticker-wrap">
-            <div class="ticker-move" id="ticker-text">Φόρτωση...</div>
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-left">
+      <img src="icon-192.png" alt="Logo" class="header-logo" width="32" height="32">
+      <div>
+        <h1>Καλαμαριά-info</h1>
+        <p class="header-sub">Δήμος Καλαμαριάς</p>
+      </div>
+    </div>
+    <button class="icon-btn" id="btn-notifications" aria-label="Ειδοποιήσεις">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+        <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+      </svg>
+      <span class="badge-dot" id="notif-badge" hidden></span>
+    </button>
+  </header>
+
+  <main class="main-content">
+
+    <!-- ===================== ΑΡΧΙΚΗ ===================== -->
+    <div id="view-home" class="tab-content active">
+
+      <div class="greeting">
+        <h2 id="greeting-text">Καλημέρα!</h2>
+        <p>Ενημέρωση • Κίνηση • Καθημερινότητα</p>
+      </div>
+
+      <!-- Καιρός -->
+      <section class="card weather-card" id="weather-card">
+        <div class="weather-main">
+          <div class="weather-temp">
+            <span id="weather-icon"></span>
+            <span id="weather-temp">--°</span>
+          </div>
+          <div class="weather-desc">
+            <span id="weather-text">Φόρτωση...</span>
+            <div class="weather-meta">
+              <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg> <span id="weather-humidity">--</span>%</span>
+              <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg> <span id="weather-wind">--</span> χλμ/ώ</span>
+            </div>
+          </div>
         </div>
+        <div class="weather-loc"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg> Καλαμαριά</div>
+      </section>
+
+      <!-- Κατάσταση Κίνησης -->
+      <section class="card traffic-status-card">
+        <div class="card-title-row">
+          <h3>Κατάσταση κίνησης</h3>
+          <button class="refresh-btn" id="btn-refresh-traffic" aria-label="Ανανέωση">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+              <path d="M3 3v5h5"/>
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+              <path d="M16 16h5v5"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="traffic-level">
+          <span class="level-text" id="traffic-level-text">—</span>
+          <span class="level-speed">Μέση ταχύτητα <strong id="traffic-avg-speed">--</strong> χλμ/ώ</span>
+        </div>
+
+        <div class="traffic-bar" id="traffic-bar">
+          <div class="bar-segment green" id="bar-green" style="width:40%"></div>
+          <div class="bar-segment yellow" id="bar-yellow" style="width:40%"></div>
+          <div class="bar-segment orange" id="bar-orange" style="width:20%"></div>
+        </div>
+        <div class="traffic-bar-labels">
+          <span id="label-green">—</span>
+          <span id="label-yellow">—</span>
+          <span id="label-orange">—</span>
+        </div>
+      </section>
+
+      <!-- Μοναδική σημαντική ειδοποίηση -->
+      <section class="card alert-card" id="main-alert-card" hidden>
+        <div class="alert-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></div>
+        <div class="alert-body">
+          <h4 id="alert-title">—</h4>
+          <p id="alert-desc">—</p>
+          <div class="alert-meta">
+            <span id="alert-time">—</span>
+            <button class="alert-action" id="btn-alert-route">Δες εναλλακτική</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Χρόνος προς προορισμούς -->
+      <section class="card">
+        <h3 class="section-title">Χρόνος προς</h3>
+        <div class="dest-list" id="dest-times">
+          <div class="dest-item">
+            <div class="dest-info">
+              <span class="dest-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4 8 4v14"/><path d="M9 21v-4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v4"/></svg></span>
+              <span>Κέντρο</span>
+            </div>
+            <div class="dest-right">
+              <strong id="time-center">-- λεπτά</strong>
+              <span class="tag" id="tag-center">—</span>
+            </div>
+          </div>
+          <div class="dest-item">
+            <div class="dest-info">
+              <span class="dest-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg></span>
+              <span>Αεροδρόμιο</span>
+            </div>
+            <div class="dest-right">
+              <strong id="time-airport">-- λεπτά</strong>
+              <span class="tag" id="tag-airport">—</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Κύριες οδοί (Προσαρμοσμένες στον Worker μας) -->
+      <section class="card">
+        <h3 class="section-title">Κύριες οδοί</h3>
+        <div class="roads-list" id="main-roads">
+          <div class="road-item">
+            <span class="road-name">Οδός Πασσαλίδη</span>
+            <span class="road-speed" id="speed-passalidi">-- χλμ/ώ</span>
+          </div>
+          <div class="road-item">
+            <span class="road-name">Εθν. Αντιστάσεως</span>
+            <span class="road-speed" id="speed-antistaseos">-- χλμ/ώ</span>
+          </div>
+          <div class="road-item">
+            <span class="road-name">Ανδριανουπόλεως</span>
+            <span class="road-speed" id="speed-andrianoupoleos">-- χλμ/ώ</span>
+          </div>
+          <div class="road-item">
+            <span class="road-name">Βασ. Όλγας</span>
+            <span class="road-speed" id="speed-olgass">-- χλμ/ώ</span>
+          </div>
+          <div class="road-item">
+            <span class="road-name">Γεωργικής Σχολής</span>
+            <span class="road-speed" id="speed-georgikis">-- χλμ/ώ</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Γρήγορες ενέργειες -->
+      <section class="quick-actions">
+        <button class="qa-btn" data-view="routes">
+          <span class="qa-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+          <span>Διαδρομή</span>
+        </button>
+        <button class="qa-btn" data-view="transit">
+          <span class="qa-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg></span>
+          <span>Λεωφορεία</span>
+        </button>
+        <button class="qa-btn" data-view="health">
+          <span class="qa-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v8"/><path d="M8 12h8"/></svg></span>
+          <span>Φαρμακεία</span>
+        </button>
+        <button class="qa-btn" data-view="airport">
+          <span class="qa-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg></span>
+          <span>Πτήσεις</span>
+        </button>
+      </section>
+
     </div>
 
-    <!-- Header -->
-    <header>
-        <div class="header-content">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4 8 4v14"/><path d="M9 21v-4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v4"/></svg>
-            <h1>Καλαμαριά-info</h1>
+    <!-- ===================== ΛΕΩΦΟΡΕΙΑ ===================== -->
+    <div id="view-transit" class="tab-content">
+      <div class="page-header">
+        <h2>Λεωφορεία ΟΑΣΘ</h2>
+        <button class="refresh-btn" id="btn-refresh-oasth"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></button>
+      </div>
+
+      <section class="card">
+        <div class="card-title-row">
+          <h3>Κοντινές στάσεις</h3>
+          <span class="timestamp" id="oasth-updated">—</span>
         </div>
-        <p>Η γειτονιά στην τσέπη σου</p>
-    </header>
-
-    <!-- Κύριο Περιεχόμενο (Views) -->
-    <main class="main-content">
-        
-        <!-- TAB 1: ΑΡΧΙΚΗ -->
-        <div id="view-home" class="tab-content active">
-            <!-- Καιρός -->
-            <section class="card" id="weather-card">
-                <div class="card-header">
-                    <div class="header-title">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="M20 12h2"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="M12 22v-2"/><path d="M16 12a4 4 0 0 0-8 0"/><path d="M12 18a6 6 0 0 0 6-6"/></svg>
-                        <h2>Καιρός</h2>
-                    </div>
-                    <span id="weather-time" class="timestamp"></span>
-                </div>
-                <div class="card-content" id="weather-content"><p>Φόρτωση...</p></div>
-            </section>
-
-            <!-- Χρόνος προς Εργασία -->
-            <section class="card hidden" id="work-route-card">
-                <div class="card-header">
-                    <div class="header-title">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
-                        <h2>Προς Εργασία</h2>
-                    </div>
-                    <span class="badge">Live</span>
-                </div>
-                <div class="card-content" id="work-route-content" style="text-align: center; padding: 10px 0;">
-                    <p style="color: var(--text-muted);">Υπολογισμός...</p>
-                </div>
-            </section>
-
-            <!-- Διαδρομές -->
-            <section class="card" id="routes-card">
-                <div class="card-header">
-                    <div class="header-title">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        <h2>Χρόνος Διαδρομής</h2>
-                    </div>
-                    <span class="badge">Live</span>
-                </div>
-                <div class="routes-scroll" id="routes-content"><p class="loading-text">Υπολογισμός...</p></div>
-            </section>
-
-            <!-- Κυκλοφορία -->
-            <section class="card" id="traffic-card">
-                <div class="card-header">
-                    <div class="header-title">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>
-                        <h2>Κυκλοφορία</h2>
-                    </div>
-                    <span class="badge">Live</span>
-                </div>
-                <div class="card-content" id="traffic-content"><p>Φόρτωση...</p></div>
-            </section>
+        <div id="oasth-live-content">
+          <p class="loading-text">Εντοπισμός θέσης...</p>
         </div>
-
-        <!-- TAB 2: ΜΕΤΑΚΙΝΗΣΕΙΣ -->
-        <div id="view-transit" class="tab-content">
-            <!-- Κοντινά Λεωφορεία -->
-            <section class="card">
-                <div class="card-header">
-                    <div class="header-title">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>
-                        <h2>Κοντινά Λεωφορεία</h2>
-                    </div>
-                    <span class="badge">ΟΑΣΘ</span>
-                </div>
-                <div class="card-content" id="transit-content">
-                    <button onclick="findNearbyStops()" class="primary-btn">Εντοπισμός</button>
-                </div>
-            </section>
-
-            <!-- Αεροδρόμιο SKG -->
-            <section class="card" id="airport-card">
-                <div class="card-header">
-                    <div class="header-title">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
-                        <h2>Αεροδρόμιο SKG</h2>
-                    </div>
-                    <span class="badge">Πτήσεις</span>
-                </div>
-                <div class="card-content" id="airport-content"><p>Φόρτωση...</p></div>
-            </section>
-        </div>
-
-        <!-- TAB 3: ΥΠΗΡΕΣΙΕΣ -->
-        <div id="view-services" class="tab-content">
-            <section class="card">
-                <div class="card-header">
-                    <div class="header-title">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>
-                        <h2>Εφημερεύοντα Φαρμακεία</h2>
-                    </div>
-                </div>
-                <div class="card-content" id="duty-content">
-                    <button onclick="findNearest()" class="primary-btn">Εύρεση</button>
-                </div>
-            </section>
-
-            <section class="card">
-                <div class="card-header">
-                    <div class="header-title">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M9 8h1"/><path d="M9 12h1"/><path d="M9 16h1"/><path d="M14 8h1"/><path d="M14 12h1"/><path d="M14 16h1"/><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16"/></svg>
-                        <h2>Νοσοκομεία</h2>
-                    </div>
-                </div>
-                <div class="card-content" id="hospitals-content"><p>Φόρτωση...</p></div>
-            </section>
-        </div>
-
-    </main>
-
-    <!-- Side Drawer (Menu) -->
-    <div class="drawer-overlay hidden" id="drawer-overlay" onclick="toggleMenu()"></div>
-    <div class="drawer hidden" id="drawer">
-        <div class="drawer-header">
-            <h2>Μενού</h2>
-            <button onclick="toggleMenu()" class="close-btn">&times;</button>
-        </div>
-        <div class="drawer-content">
-            <!-- Dark Mode Toggle -->
-            <div class="drawer-item">
-                <span>Σκοτεινό Θέμα</span>
-                <label class="switch">
-                    <input type="checkbox" id="dark-mode-toggle" onchange="toggleDarkMode()">
-                    <span class="slider round"></span>
-                </label>
-            </div>
-
-            <div class="drawer-separator"></div>
-
-            <!-- Work Address -->
-            <div class="drawer-section">
-                <h3>Διεύθυνση Εργασίας</h3>
-                <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px;">Ορίστε τη διεύθυνση για να υπολογίζεται ο χρόνος στην αρχική.</p>
-                <input type="text" id="work-address-input" placeholder="π.χ. Πασσαλίδη 28" class="text-input">
-                <button onclick="saveWorkAddress()" class="primary-btn" style="margin-top: 10px;">Αποθήκευση</button>
-                <p id="work-address-status" style="font-size: 0.8rem; margin-top: 5px; text-align: center;"></p>
-            </div>
-
-            <div class="drawer-separator"></div>
-
-            <!-- Νέα Δήμου -->
-            <div class="drawer-section">
-                <h3>Νέα Δήμου Καλαμαριάς</h3>
-                <div id="news-content" style="margin-top: 10px;">
-                    <p style="font-size: 0.8rem; color: var(--text-muted);">Φόρτωση...</p>
-                </div>
-            </div>
-        </div>
+      </section>
     </div>
 
-    <!-- Bottom Navigation -->
-    <nav class="bottom-nav">
-        <a href="#" class="nav-item active" onclick="switchTab('home', this)">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-            <span>Σήμερα</span>
-        </a>
-        <a href="#" class="nav-item" onclick="switchTab('transit', this)">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>
-            <span>Μετακινήσεις</span>
-        </a>
-        <a href="#" class="nav-item" onclick="switchTab('services', this)">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.5 0 2.5-1 2.5-2.5S20.5 9 19 9c-1.6 0-2.5 1-3 2-.5-1-1.4-2-3-2-1.5 0-2.5 1-2.5 2.5s1 2.5 2.5 2.5Z"/><path d="M12 9V5a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v14h12a2 2 0 0 0 2-2V9Z"/></svg>
-            <span>Υπηρεσίες</span>
-        </a>
-        <a href="#" class="nav-item" onclick="toggleMenu(event)">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-            <span>Μενού</span>
-        </a>
-    </nav>
+    <!-- ===================== ΔΙΑΔΡΟΜΗ ===================== -->
+    <div id="view-routes" class="tab-content">
+      <div class="page-header">
+        <h2>Διαδρομή</h2>
+      </div>
 
-    <script src="app.js"></script>
+      <section class="card">
+        <div class="route-inputs">
+          <div class="input-group">
+            <label>Από</label>
+            <input type="text" id="route-from" placeholder="Η τοποθεσία μου" value="Η τοποθεσία μου" readonly>
+          </div>
+          <div class="input-group">
+            <label>Προς</label>
+            <input type="text" id="route-to" placeholder="π.χ. Αριστοτέλους, Αεροδρόμιο...">
+          </div>
+          <button class="primary-btn" id="btn-calc-route">Υπολογισμός</button>
+        </div>
+      </section>
+
+      <section class="card" id="route-result-card" hidden>
+        <div id="route-result-content"></div>
+      </section>
+
+      <section class="card">
+        <h3 class="section-title">Γρήγοροι προορισμοί</h3>
+        <div class="quick-dests" id="quick-dests">
+          <button class="dest-chip" data-name="Κέντρο" data-lat="40.6320" data-lng="22.9408">Κέντρο</button>
+          <button class="dest-chip" data-name="Αεροδρόμιο" data-lat="40.5197" data-lng="22.9709">Αεροδρόμιο</button>
+          <button class="dest-chip" data-name="ΚΤΕΛ" data-lat="40.6545" data-lng="22.9024">ΚΤΕΛ</button>
+          <button class="dest-chip" data-name="Δικαστήρια" data-lat="40.6384" data-lng="22.9350">Δικαστήρια</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================== ΦΑΡΜΑΚΕΙΑ ===================== -->
+    <div id="view-health" class="tab-content">
+      <div class="page-header">
+        <h2>Φαρμακεία & Νοσοκομεία</h2>
+      </div>
+
+      <section class="card">
+        <div class="tabs-mini">
+          <button class="tab-mini active" data-health="pharmacies">Εφημερεύοντα</button>
+          <button class="tab-mini" data-health="hospitals">Νοσοκομεία</button>
+        </div>
+        <div id="health-content">
+          <p class="loading-text">Φόρτωση...</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================== ΠΤΗΣΕΙΣ ===================== -->
+    <div id="view-airport" class="tab-content">
+      <div class="page-header">
+        <h2>Αεροδρόμιο SKG</h2>
+      </div>
+
+      <section class="card">
+        <div class="tabs-mini">
+          <button class="tab-mini active" data-flight="arrivals">Αφίξεις</button>
+          <button class="tab-mini" data-flight="departures">Αναχωρήσεις</button>
+        </div>
+        <div id="airport-content">
+          <p class="loading-text">Φόρτωση...</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================== ΝΕΑ ===================== -->
+    <div id="view-news" class="tab-content">
+      <div class="page-header">
+        <h2>Νέα Καλαμαριάς</h2>
+      </div>
+      <div id="news-content">
+        <p class="loading-text">Φόρτωση...</p>
+      </div>
+    </div>
+
+    <!-- ===================== ΠΕΡΙΣΣΟΤΕΡΑ ===================== -->
+    <div id="view-more" class="tab-content">
+      <div class="page-header">
+        <h2>Περισσότερα</h2>
+      </div>
+
+      <section class="card menu-list">
+        <button class="menu-item" data-view="airport">
+          <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg></span> Πτήσεις Αεροδρομίου
+        </button>
+        <button class="menu-item" data-view="health">
+          <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v8"/><path d="M8 12h8"/></svg></span> Φαρμακεία & Νοσοκομεία
+        </button>
+        <a class="menu-item" href="https://kalamaria.gr" target="_blank" rel="noopener">
+          <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4 8 4v14"/><path d="M9 21v-4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v4"/></svg></span> Δήμος Καλαμαριάς
+        </a>
+        <button class="menu-item" id="btn-install" hidden>
+          <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span> Εγκατάσταση εφαρμογής
+        </button>
+      </section>
+
+      <section class="card">
+        <p class="about-text">
+          <strong>Καλαμαριά-info</strong> v1.4<br>
+          Ανεπίσημη εφαρμογή ενημέρωσης για τους πολίτες της Καλαμαριάς.<br>
+          Δεδομένα από ΟΑΣΘ, Open-Meteo, TomTom, Δήμο Καλαμαριάς.
+        </p>
+      </section>
+    </div>
+
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-view="home">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span>Αρχική</span>
+    </button>
+    <button class="nav-item" data-view="transit">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+      <span>Λεωφορεία</span>
+    </button>
+    <button class="nav-item" data-view="news">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8V6Z"/></svg>
+      <span>Νέα</span>
+    </button>
+    <button class="nav-item" data-view="more">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+      <span>Περισσότερα</span>
+    </button>
+  </nav>
+
+  <script src="app.js"></script>
 </body>
 </html>

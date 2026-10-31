@@ -1,12 +1,12 @@
 {
   "name": "Καλαμαριά-info",
   "short_name": "Καλαμαριά",
-  "description": "Ενημέρωση για τον Δήμο Καλαμαριάς - Καιρός, κίνηση, φαρμακεία και νέα",
+  "description": "Ενημέρωση για τον Δήμο Καλαμαριάς - Κίνηση, καιρός, λεωφορεία, φαρμακεία και νέα",
   "lang": "el",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f2f4f7",
-  "theme_color": "#0047ab",
+  "background_color": "#F3F5F4",
+  "theme_color": "#0F5B4F",
   "icons": [
     {
       "src": "icon-192.png",
