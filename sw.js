@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kalamaria-info-v9';
+const CACHE_NAME = 'kalamaria-info-v10';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
