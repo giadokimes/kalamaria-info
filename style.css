@@ -28,7 +28,7 @@ html, body {
 }
 
 body {
-  padding-bottom: calc(72px + var(--safe-bottom));
+  padding-bottom: calc(100px + var(--safe-bottom));
   max-width: 480px;
   margin: 0 auto;
 }
