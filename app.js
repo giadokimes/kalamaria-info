@@ -1,6 +1,6 @@
 /**
  * Καλαμαριά-info – Frontend
- * Version 1.5 – Merged Grok UI with Worker fixes
+ * Version 1.6 – Fixed Alert, Added Work Address, Mapped Custom Roads
  */
 
 const API_BASE = 'https://kalamaria-api.sinoriakos.workers.dev';
@@ -8,6 +8,7 @@ const API_BASE = 'https://kalamaria-api.sinoriakos.workers.dev';
 let userLat = 40.5816;
 let userLng = 22.9517;
 let deferredPrompt = null;
+let workLocation = JSON.parse(localStorage.getItem('workLocation')) || null;
 
 function $(sel) { return document.querySelector(sel); }
 function $$(sel) { return document.querySelectorAll(sel); }
@@ -29,14 +30,13 @@ function setGreeting() {
   if (el) el.textContent = text;
 }
 
-// Αντικατάσταση emojis με SVG (Zero Emojis Rule)
 function weatherCodeToIcon(code) {
   const svgSun = `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#EAB308" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`;
   const svgCloud = `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`;
   const svgRain = `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></svg>`;
   
   if (code === 0) return { icon: svgSun, text: 'Αίθριος' };
-  if (code <= 3) return { icon: svgCloud.replace('#6B7280','#EAB308'), text: 'Μερικώς συννεφιασμένο' }; // Sun behind cloud
+  if (code <= 3) return { icon: svgCloud.replace('#6B7280','#EAB308'), text: 'Μερικώς συννεφιασμένο' };
   if (code <= 48) return { icon: svgCloud, text: 'Ομίχλη' };
   if (code <= 67) return { icon: svgRain, text: 'Βροχή' };
   if (code <= 77) return { icon: svgRain.replace('#3B82F6','#E5E7EB'), text: 'Χιόνι' };
@@ -127,7 +127,6 @@ async function loadTrafficHome() {
       if (traffic.summary) {
         const { overallLevel, details } = traffic.summary;
         
-        // Υπολογισμός ποσοστών από τα details (5 δρόμοι)
         details.forEach(d => {
           total++;
           if (d.level === 'low') green++;
@@ -135,7 +134,6 @@ async function loadTrafficHome() {
           else if (d.level === 'high') red++;
           avgSpeed += (d.currentSpeed || 0);
           
-          // Ενημέρωση των δρόμων στο UI
           const name = (d.name || '').toLowerCase();
           const speed = d.currentSpeed;
           if (name.includes('πασσαλίδη')) updateRoadSpeed('speed-passalidi', speed);
@@ -155,7 +153,6 @@ async function loadTrafficHome() {
     levelEl.className = 'level-text ' + trafficLevelClass(levelText);
     $('#traffic-avg-speed').textContent = avgSpeed;
 
-    // Ποσοστά μπάρας
     let gPct = total ? Math.round((green/total)*100) : 33;
     let yPct = total ? Math.round((yellow/total)*100) : 33;
     let rPct = total ? Math.round((red/total)*100) : 34;
@@ -167,18 +164,25 @@ async function loadTrafficHome() {
     $('#label-yellow').textContent = yPct + '%';
     $('#label-orange').textContent = rPct + '%';
 
+    // ALERT CARD FIX
     const alertCard = $('#main-alert-card');
     if (incRes && incRes.ok) {
       const incData = await incRes.json();
       if (incData.incidents && incData.incidents.length > 0) {
         const alert = incData.incidents[0];
         $('#alert-title').textContent = alert.title || 'Πρόβλημα κυκλοφορίας';
-        $('#alert-desc').textContent = 'Κυκλοφοριακή συμφόρηση στην περιοχή. Αποφύγετε τη διαδρομή αν είναι δυνατόν.';
+        $('#alert-desc').textContent = 'Κυκλοφοριακή συμφόρηση στην περιοχή.';
         $('#alert-time').textContent = formatTime(alert.published_at);
         alertCard.hidden = false;
         $('#notif-badge').hidden = false;
-      } else { alertCard.hidden = true; }
-    } else { alertCard.hidden = true; }
+      } else { 
+        alertCard.hidden = true; 
+        $('#notif-badge').hidden = true;
+      }
+    } else { 
+      alertCard.hidden = true; 
+      $('#notif-badge').hidden = true;
+    }
 
     if (routesRes && routesRes.ok) {
       const routesData = await routesRes.json();
@@ -272,14 +276,14 @@ async function loadHealth(type = 'pharmacies') {
       const list = data.pharmacies || [];
       if (list.length === 0) { container.innerHTML = '<div class="empty-state">Δεν βρέθηκαν εφημερεύοντα φαρμακεία.</div>'; return; }
       container.innerHTML = list.map(p => `
-        <div class="list-item"><div class="list-item-main"><div class="list-item-title">${p.name}</div><div class="list-item-sub">${p.address || ''}<br>${p.hours || ''}</div></div><div class="list-item-right">${p.phone ? `<a href="tel:${p.phone}">📞</a>` : ''}</div></div>
+        <div class="list-item"><div class="list-item-main"><div class="list-item-title">${p.name}</div><div class="list-item-sub">${p.address || ''}<br>${p.hours || ''}</div></div><div class="list-item-right">${p.phone ? `<a href="tel:${p.phone}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></a>` : ''}</div></div>
       `).join('');
     } else {
       const res = await fetch(`${API_BASE}/api/hospitals`);
       const data = await res.json();
       const list = data.hospitals || [];
       container.innerHTML = list.map(h => `
-        <div class="list-item"><div class="list-item-main"><div class="list-item-title">${h.name}</div><div class="list-item-sub">${h.address || ''}<br>${(h.specialties || []).join(' · ')}</div></div><div class="list-item-right">${h.phone ? `<a href="tel:${h.phone}">📞</a>` : ''}</div></div>
+        <div class="list-item"><div class="list-item-main"><div class="list-item-title">${h.name}</div><div class="list-item-sub">${h.address || ''}<br>${(h.specialties || []).join(' · ')}</div></div><div class="list-item-right">${h.phone ? `<a href="tel:${h.phone}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></a>` : ''}</div></div>
       `).join('');
     }
   } catch (e) { container.innerHTML = '<div class="empty-state">Σφάλμα φόρτωσης.</div>'; }
@@ -365,6 +369,62 @@ function initRoutes() {
   });
 }
 
+async function saveWorkAddress() {
+    const input = document.getElementById('work-address-input').value;
+    const status = document.getElementById('work-address-status');
+    if (!input) return;
+
+    status.innerText = 'Αναζήτηση...';
+    status.style.color = 'var(--text-muted)';
+
+    try {
+        const res = await fetch(`${API_BASE}/api/geocode?q=${encodeURIComponent(input)}`);
+        const data = await res.json();
+        
+        if (data.success) {
+            workLocation = { lat: data.lat, lon: data.lon, address: data.address };
+            localStorage.setItem('workLocation', JSON.stringify(workLocation));
+            status.innerText = 'Αποθηκεύτηκε!';
+            status.style.color = 'var(--green)';
+            document.getElementById('work-address-input').value = data.address;
+            
+            document.getElementById('work-route-card').hidden = false;
+            fetchWorkRoute();
+        } else {
+            status.innerText = 'Δεν βρέθηκε. Δοκιμάστε ξανά.';
+            status.style.color = 'var(--red)';
+        }
+    } catch (e) {
+        status.innerText = 'Σφάλμα δικτύου.';
+        status.style.color = 'var(--red)';
+    }
+}
+
+async function fetchWorkRoute() {
+    const container = document.getElementById('work-route-content');
+    const card = document.getElementById('work-route-card');
+    if (!workLocation) {
+        if (card) card.hidden = true;
+        return;
+    }
+    if (card) card.hidden = false;
+
+    try {
+        const res = await fetch(`${API_BASE}/api/route-single?startLat=${userLat}&startLng=${userLng}&endLat=${workLocation.lat}&endLng=${workLocation.lon}`);
+        const data = await res.json();
+        if (data.success) {
+            container.innerHTML = `
+                <div style="font-size: 2rem; font-weight: 700; color: var(--primary);">${data.time_min} λεπτά</div>
+                <div style="font-size: 0.9rem; color: var(--text-muted); margin-top: 4px;">${data.distance_km} χλμ • ${workLocation.address.split(',')[0]}</div>
+            `;
+        } else { 
+            container.innerHTML = '<p class="helper-text">Αδυναμία υπολογισμού.</p>'; 
+        }
+    } catch (e) { 
+        container.innerHTML = '<p class="helper-text">Σφάλμα.</p>'; 
+    }
+}
+
 function initPWA() {
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -391,15 +451,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   initRoutes();
   initPWA();
 
+  if (workLocation) {
+      document.getElementById('work-route-card').hidden = false;
+      document.getElementById('work-address-input').value = workLocation.address || '';
+  }
+
   $('#btn-refresh-traffic')?.addEventListener('click', loadTrafficHome);
   $('#btn-refresh-oasth')?.addEventListener('click', loadOasthLive);
   $('#btn-alert-route')?.addEventListener('click', () => showView('routes'));
 
-  // 1. Φόρτωση με προεπιλεγμένη τοποθεσία για να μην "κολλάει"
   loadWeather();
   loadTrafficHome();
+  fetchWorkRoute();
 
-  // 2. Ενημέρωση αν βρεθεί το GPS
   await getLocation();
   loadTrafficHome(); 
+  fetchWorkRoute();
 });

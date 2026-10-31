@@ -45,20 +45,20 @@
 
       <!-- Καιρός -->
       <section class="card weather-card" id="weather-card">
-        <div class="weather-main">
+        <div class="weather-top">
           <div class="weather-temp">
             <span id="weather-icon"></span>
             <span id="weather-temp">--°</span>
           </div>
           <div class="weather-desc">
             <span id="weather-text">Φόρτωση...</span>
-            <div class="weather-meta">
-              <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg> <span id="weather-humidity">--</span>%</span>
-              <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg> <span id="weather-wind">--</span> χλμ/ώ</span>
-            </div>
           </div>
         </div>
-        <div class="weather-loc"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg> Καλαμαριά</div>
+        <div class="weather-meta">
+          <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg> Υγρασία: <strong id="weather-humidity">--</strong>%</span>
+          <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg> Άνεμος: <strong id="weather-wind">--</strong> χλμ/ώ</span>
+          <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg> Καλαμαριά</span>
+        </div>
       </section>
 
       <!-- Κατάσταση Κίνησης -->
@@ -105,6 +105,14 @@
         </div>
       </section>
 
+      <!-- Προς Εργασία -->
+      <section class="card" id="work-route-card" hidden>
+        <h3 class="section-title">Προς Εργασία</h3>
+        <div id="work-route-content" style="text-align:center;padding:10px 0">
+          <p class="loading-text">Υπολογισμός...</p>
+        </div>
+      </section>
+
       <!-- Χρόνος προς προορισμούς -->
       <section class="card">
         <h3 class="section-title">Χρόνος προς</h3>
@@ -132,7 +140,7 @@
         </div>
       </section>
 
-      <!-- Κύριες οδοί (Προσαρμοσμένες στον Worker μας) -->
+      <!-- Κύριες οδοί -->
       <section class="card">
         <h3 class="section-title">Κύριες οδοί</h3>
         <div class="roads-list" id="main-roads">
@@ -285,6 +293,14 @@
       </div>
 
       <section class="card menu-list">
+        <!-- Διεύθυνση Εργασίας -->
+        <div class="work-input-group">
+          <label>Διεύθυνση Εργασίας</label>
+          <input type="text" id="work-address-input" placeholder="π.χ. Τσιμισκή 100">
+          <button onclick="saveWorkAddress()">Αποθήκευση</button>
+          <p id="work-address-status"></p>
+        </div>
+
         <button class="menu-item" data-view="airport">
           <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg></span> Πτήσεις Αεροδρομίου
         </button>
@@ -301,7 +317,7 @@
 
       <section class="card">
         <p class="about-text">
-          <strong>Καλαμαριά-info</strong> v1.4<br>
+          <strong>Καλαμαριά-info</strong> v1.5<br>
           Ανεπίσημη εφαρμογή ενημέρωσης για τους πολίτες της Καλαμαριάς.<br>
           Δεδομένα από ΟΑΣΘ, Open-Meteo, TomTom, Δήμο Καλαμαριάς.
         </p>
