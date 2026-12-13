@@ -82,16 +82,36 @@ function initNavigation() {
   });
 }
 
-function getLocation() {
+async function getLocation(opts = {}) {
+  if (window.KalamariaGeo) {
+    const r = await window.KalamariaGeo.detect({ address: !!opts.address });
+    userLat = r.lat;
+    userLng = r.lng;
+    // Προαιρετικά: ενημέρωσε UI αν θέλεις
+    if (r.address) {
+      const el = document.getElementById('user-address');
+      if (el) el.textContent = r.address;
+    }
+    return { lat: r.lat, lng: r.lng, inside: r.inside, address: r.address, source: r.source };
+  }
+  // fallback (παλιό σύστημα)
   return new Promise((resolve) => {
-    if (!navigator.geolocation) { resolve({ lat: userLat, lng: userLng }); return; }
+    if (!navigator.geolocation) {
+      resolve({ lat: userLat, lng: userLng });
+      return;
+    }
     navigator.geolocation.getCurrentPosition(
-      (pos) => { userLat = pos.coords.latitude; userLng = pos.coords.longitude; resolve({ lat: userLat, lng: userLng }); },
+      (pos) => {
+        userLat = pos.coords.latitude;
+        userLng = pos.coords.longitude;
+        resolve({ lat: userLat, lng: userLng });
+      },
       () => resolve({ lat: userLat, lng: userLng }),
       { enableHighAccuracy: false, timeout: 5000, maximumAge: 120000 }
     );
   });
 }
+
 
 function getDistance(lat1, lon1, lat2, lon2) {
     if (!lat1 || !lon1 || !lat2 || !lon2) return 9999;
