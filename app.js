@@ -605,11 +605,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#btn-alert-route')?.addEventListener('click', () => showView('routes'));
   $('#btn-notifications')?.addEventListener('click', openNotifications);
 
+  try {
+    const loc = await getLocation({ address: true });
+    console.log('Θέση:', loc);
+  } catch (e) {
+    console.warn('Location detection failed', e);
+  }
+
   loadWeather();
   loadTrafficHome();
-  fetchWorkRoute();
-
-  await getLocation();
-  loadTrafficHome(); 
   fetchWorkRoute();
 });
