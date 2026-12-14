@@ -2,12 +2,21 @@
 <html lang="el">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Καλαμαριά-info | Δήμος Καλαμαριάς</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Καλαμαριά-info</title>
   <meta name="theme-color" content="#0F5B4F">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="description" content="Η καθημερινότητα της Καλαμαριάς στην τσέπη σου – κίνηση, καιρός, λεωφορεία, φαρμακεία">
+  <!-- Link previews (Facebook, Viber, WhatsApp, Messenger). Change the domain here if you move to a custom domain. -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="el_GR">
+  <meta property="og:site_name" content="Καλαμαριά-info">
+  <meta property="og:title" content="Καλαμαριά-info – η καθημερινότητα της πόλης με μια ματιά">
+  <meta property="og:description" content="Κίνηση, καιρός, λεωφορεία, εφημερεύοντα φαρμακεία και νοσοκομεία στην Καλαμαριά. Δωρεάν, χωρίς εγκατάσταση.">
+  <meta property="og:url" content="https://kalamaria-info.pages.dev/">
+  <meta property="og:image" content="https://kalamaria-info.pages.dev/icon-512.png">
+  <meta name="twitter:card" content="summary">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" href="icon-192.png">
   <link rel="manifest" href="manifest.json">
@@ -21,7 +30,7 @@
       <img src="icon-192.png" alt="Logo" class="header-logo" width="32" height="32">
       <div>
         <h1>Καλαμαριά-info</h1>
-        <p class="header-sub">Δήμος Καλαμαριάς</p>
+        <p class="header-sub">Για την Καλαμαριά</p>
       </div>
     </div>
     <button class="icon-btn" id="btn-notifications" aria-label="Ειδοποιήσεις">
@@ -300,9 +309,10 @@
 
       <section class="card">
         <p class="about-text">
-          <strong>Καλαμαριά-info</strong> v1.7<br>
-          Ανεπίσημη εφαρμογή ενημέρωσης για τους πολίτες της Καλαμαριάς.<br>
-          Δεδομένα από ΟΑΣΘ, Open-Meteo, TomTom, Δήμο Καλαμαριάς.
+          <strong>Καλαμαριά-info</strong> v1.9<br>
+          Ανεξάρτητη, ανεπίσημη εφαρμογή ενημέρωσης για τους πολίτες της Καλαμαριάς. Δεν συνδέεται με τον Δήμο Καλαμαριάς ή την ΕΛ.ΑΣ.<br>
+          Δεδομένα: ΟΑΣΘ, Open-Meteo, TomTom, open247.gr, 3η ΥΠΕ, rthess.gr, Αεροδρόμιο Θεσσαλονίκης, USGS, kalamaria.gr.<br>
+          Η τοποθεσία σου χρησιμοποιείται μόνο στη συσκευή σου και για τον υπολογισμό κοντινών στάσεων και διαδρομών· δεν αποθηκεύεται.
         </p>
       </section>
     </div>
@@ -344,10 +354,7 @@
     </button>
   </nav>
 
-  <script src="geo/odoi_kalamarias.js"></script>
-<script src="geo.js"></script>
-<script src="app.js"></script>
-
-  
+  <script src="geo.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

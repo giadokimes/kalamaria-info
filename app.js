@@ -1,9 +1,16 @@
 /**
  * Καλαμαριά-info – Frontend
- * Version 1.8 – Full Stable Release
+ * Version 1.9 – Full Stable Release
  */
 
 const API_BASE = 'https://kalamaria-api.sinoriakos.workers.dev';
+
+// --- Safe output helpers: anything coming from RSS / external APIs / user input goes through these before innerHTML ---
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function decodeEntities(s) { const t = document.createElement('textarea'); t.innerHTML = String(s ?? ''); return t.value; }
+function txt(s) { return esc(decodeEntities(s)); }           // RSS text may contain entities such as &#8211;
+function safeUrl(u) { try { const x = new URL(u, location.href); return (x.protocol === 'https:' || x.protocol === 'http:') ? esc(x.href) : '#'; } catch (e) { return '#'; } }
+function safeTel(p) { return esc(String(p ?? '').replace(/[^0-9+]/g, '')); }
 
 let userLat = 40.5816;
 let userLng = 22.9517;
@@ -41,6 +48,7 @@ function weatherCodeToIcon(code) {
   if (code <= 67) return { icon: svgRain, text: 'Βροχή' };
   if (code <= 77) return { icon: svgRain.replace('#3B82F6','#E5E7EB'), text: 'Χιόνι' };
   if (code <= 82) return { icon: svgRain, text: 'Μπόρες' };
+  if (code <= 86) return { icon: svgRain.replace('#3B82F6','#E5E7EB'), text: 'Χιονοπτώσεις' };
   if (code <= 99) return { icon: svgRain.replace('#3B82F6','#EAB308'), text: 'Καταιγίδα' };
   return { icon: svgCloud, text: '—' };
 }
@@ -122,14 +130,20 @@ function getDistance(lat1, lon1, lat2, lon2) {
 
 function isOpenNow(hoursString) {
     if (!hoursString) return true;
-    const now = new Date(); const currentMinutes = now.getHours() * 60 + now.getMinutes();
-    let [openStr, closeStr] = hoursString.split(',')[0].trim().split('-');
-    if (!openStr || !closeStr) return true;
-    let [openH, openM] = openStr.split(':').map(Number); let [closeH, closeM] = closeStr.split(':').map(Number);
-    if (closeH === 0 && closeM === 0) closeH = 24; 
-    const openMinutes = openH * 60 + openM; const closeMinutes = closeH * 60 + closeM;
-    if (closeMinutes < openMinutes) return currentMinutes >= openMinutes || currentMinutes <= closeMinutes;
-    return currentMinutes >= openMinutes && currentMinutes < closeMinutes;
+    const now = new Date(); const cur = now.getHours() * 60 + now.getMinutes();
+    const ranges = String(hoursString).split(',').map(r => r.trim()).filter(Boolean);
+    let parsedAny = false;
+    for (const r of ranges) {
+        const m = r.match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/);
+        if (!m) continue;
+        parsedAny = true;
+        const open = (+m[1]) * 60 + (+m[2]);
+        let close = (+m[3]) * 60 + (+m[4]);
+        if (close === 0) close = 24 * 60;                 // 00:00 = midnight
+        if (close <= open) { if (cur >= open || cur < close) return true; }   // overnight, e.g. 21:00-08:00
+        else if (cur >= open && cur < close) return true;
+    }
+    return parsedAny ? false : true;                       // unknown format: do not hide the pharmacy
 }
 
 async function loadWeather() {
@@ -158,13 +172,15 @@ async function loadTrafficHome() {
       fetch(`${API_BASE}/api/routes?lat=${userLat}&lng=${userLng}`).catch(() => null)
     ]);
 
-    let levelText = 'Μέτρια κίνηση';
+    let levelText = 'Μη διαθέσιμο';
     let avgSpeed = 0;
     let green = 0, yellow = 0, red = 0, total = 0;
 
     if (trafficRes && trafficRes.ok) {
       const traffic = await trafficRes.json();
-      if (traffic.summary) {
+      // checkedAt = last time the cron confirmed the data; older than 90 min means do not present it as live
+      const stale = traffic.checkedAt && (Date.now() - Date.parse(traffic.checkedAt) > 90 * 60 * 1000);
+      if (traffic.summary && !stale) {
         const { overallLevel, details } = traffic.summary;
         
         details.forEach(d => {
@@ -175,12 +191,11 @@ async function loadTrafficHome() {
           avgSpeed += (d.currentSpeed || 0);
           
           const name = (d.name || '').toLowerCase();
-          const speed = d.currentSpeed;
-          if (name.includes('πασσαλίδη')) updateRoadSpeed('speed-passalidi', speed);
-          else if (name.includes('αντιστάσεως')) updateRoadSpeed('speed-antistaseos', speed);
-          else if (name.includes('ανδριανουπόλεως')) updateRoadSpeed('speed-andrianoupoleos', speed);
-          else if (name.includes('όλγας')) updateRoadSpeed('speed-olgass', speed);
-          else if (name.includes('γεωργικής')) updateRoadSpeed('speed-georgikis', speed);
+          if (name.includes('πασσαλίδη')) updateRoadSpeed('speed-passalidi', d);
+          else if (name.includes('αντιστάσεως')) updateRoadSpeed('speed-antistaseos', d);
+          else if (name.includes('ανδριανουπόλεως')) updateRoadSpeed('speed-andrianoupoleos', d);
+          else if (name.includes('όλγας')) updateRoadSpeed('speed-olgass', d);
+          else if (name.includes('γεωργικής')) updateRoadSpeed('speed-georgikis', d);
         });
 
         avgSpeed = total > 0 ? Math.round(avgSpeed / total) : 0;
@@ -191,11 +206,11 @@ async function loadTrafficHome() {
     const levelEl = $('#traffic-level-text');
     levelEl.textContent = levelText;
     levelEl.className = 'level-text ' + trafficLevelClass(levelText);
-    $('#traffic-avg-speed').textContent = avgSpeed;
+    $('#traffic-avg-speed').textContent = total ? avgSpeed : '—';
 
-    let gPct = total ? Math.round((green/total)*100) : 33;
-    let yPct = total ? Math.round((yellow/total)*100) : 33;
-    let rPct = total ? Math.round((red/total)*100) : 34;
+    let gPct = total ? Math.round((green/total)*100) : 0;
+    let yPct = total ? Math.round((yellow/total)*100) : 0;
+    let rPct = total ? Math.round((red/total)*100) : 0;
 
     $('#bar-green').style.width = gPct + '%';
     $('#bar-yellow').style.width = yPct + '%';
@@ -246,11 +261,12 @@ async function loadTrafficHome() {
   } catch (e) { console.error('Traffic home error', e); }
 }
 
-function updateRoadSpeed(id, speed) {
+function updateRoadSpeed(id, d) {
   const el = document.getElementById(id);
-  if (!el || speed == null) return;
-  el.textContent = Math.round(speed) + ' χλμ/ώ';
-  el.className = 'road-speed ' + speedClass(speed);
+  if (!el || !d || d.currentSpeed == null) return;
+  el.textContent = Math.round(d.currentSpeed) + ' χλμ/ώ';
+  // colour comes from the server's level (speed vs the road's own free-flow speed), not from a fixed km/h threshold
+  el.className = 'road-speed ' + ({ low: 'good', medium: 'medium', high: 'bad' }[d.level] || 'medium');
 }
 
 async function loadOasthLive() {
@@ -264,19 +280,19 @@ async function loadOasthLive() {
     const data = await res.json();
 
     if (!data.success || !data.stops || data.stops.length === 0) {
-      container.innerHTML = `<div class="empty-state">${data.error || 'Δεν βρέθηκαν κοντινές στάσεις.'}</div>`;
+      container.innerHTML = `<div class="empty-state">${esc(data.error || 'Δεν βρέθηκαν κοντινές στάσεις.')}</div>`;
       return;
     }
 
     let html = '';
     data.stops.forEach(stop => {
       const arrivalsHtml = (stop.arrivals && stop.arrivals.length)
-        ? stop.arrivals.map(a => `<div class="arrival-chip"><span class="line-badge">${a.line || '?'}</span><span>${a.minutes}′</span></div>`).join('')
+        ? stop.arrivals.map(a => `<div class="arrival-chip"><span class="line-badge">${esc(a.line || '?')}</span><span>${Number(a.minutes)}′</span></div>`).join('')
         : '<span class="list-item-sub">Καμία άφιξη σε λίγο</span>';
 
       html += `
         <div class="stop-card">
-          <div class="stop-header"><span class="stop-name">${stop.stopName}</span><span class="stop-dist">${stop.distance} μ</span></div>
+          <div class="stop-header"><span class="stop-name">${esc(stop.stopName)}</span><span class="stop-dist">${Number(stop.distance)} μ</span></div>
           <div class="arrivals-row">${arrivalsHtml}</div>
         </div>`;
     });
@@ -299,7 +315,7 @@ async function loadNews() {
     const items = data.items || [];
     if (items.length === 0) { container.innerHTML = '<div class="empty-state">Δεν υπάρχουν πρόσφατα νέα.</div>'; return; }
     container.innerHTML = items.slice(0, 10).map(item => `
-      <article class="news-card"><a href="${item.link}" target="_blank" rel="noopener"><h3 class="news-title">${item.title}</h3><div class="news-meta">${item.date ? new Date(item.date).toLocaleDateString('el-GR') : ''}</div></a></article>
+      <article class="news-card"><a href="${safeUrl(item.link)}" target="_blank" rel="noopener"><h3 class="news-title">${txt(item.title)}</h3><div class="news-meta">${item.date ? new Date(item.date).toLocaleDateString('el-GR') : ''}</div></a></article>
     `).join('');
   } catch (e) { container.innerHTML = '<div class="empty-state">Σφάλμα φόρτωσης νέων.</div>'; }
 }
@@ -323,17 +339,17 @@ async function loadHealth(type = 'pharmacies') {
 
       container.innerHTML = list.map(p => {
         const distText = p.distance === 9999 ? "Κοντά" : (p.distance < 1 ? `${Math.round(p.distance * 1000)} μ.` : `${p.distance.toFixed(1)} χλμ.`);
-        const mapLink = p.lat && p.lon ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" style="display:inline-block; margin-top:6px; font-size:0.75rem; color:var(--primary); font-weight:600; text-decoration:none;">Οδηγίες Χάρτη</a>` : '';
+        const mapLink = p.lat && p.lon ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${Number(p.lat)},${Number(p.lon)}" target="_blank" style="display:inline-block; margin-top:6px; font-size:0.75rem; color:var(--primary); font-weight:600; text-decoration:none;">Οδηγίες Χάρτη</a>` : '';
         
         return `
         <div class="list-item">
           <div class="list-item-main">
-            <div class="list-item-title">${p.name}</div>
-            <div class="list-item-sub">${p.address || ''}<br>${p.hours || ''}<br>${mapLink}</div>
+            <div class="list-item-title">${esc(p.name)}</div>
+            <div class="list-item-sub">${esc(p.address || '')}<br>${esc(p.hours || '')}<br>${mapLink}</div>
           </div>
           <div class="list-item-right" style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
             <span style="background:#E0F2FE; color:#0369A1; padding:4px 10px; border-radius:12px; font-size:0.75rem; font-weight:600; white-space:nowrap;">${distText}</span>
-            ${p.phone ? `<a href="tel:${p.phone}" style="color:var(--primary);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></a>` : ''}
+            ${p.phone ? `<a href="tel:${safeTel(p.phone)}" aria-label="Κλήση" style="color:var(--primary);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></a>` : ''}
           </div>
         </div>
         `;
@@ -346,19 +362,20 @@ async function loadHealth(type = 'pharmacies') {
       list.forEach(h => { h.distance = getDistance(userLat, userLng, h.lat, h.lon); });
       list.sort((a, b) => a.distance - b.distance);
 
-      container.innerHTML = list.map(h => {
+      const hospitalNote = '<p class="list-item-sub" style="margin:0 0 12px">Τμήματα που εφημερεύουν σήμερα. Επιβεβαιώστε τηλεφωνικά. Σε έκτακτη ανάγκη καλέστε 166 ή 112.</p>';
+      container.innerHTML = hospitalNote + list.map(h => {
         const distText = h.distance === 9999 ? "" : (h.distance < 1 ? `${Math.round(h.distance * 1000)} μ.` : `${h.distance.toFixed(1)} χλμ.`);
-        const mapLink = h.lat && h.lon ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lon}" target="_blank" style="display:inline-block; margin-top:6px; font-size:0.75rem; color:var(--primary); font-weight:600; text-decoration:none;">Οδηγίες Χάρτη</a>` : '';
+        const mapLink = h.lat && h.lon ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${Number(h.lat)},${Number(h.lon)}" target="_blank" style="display:inline-block; margin-top:6px; font-size:0.75rem; color:var(--primary); font-weight:600; text-decoration:none;">Οδηγίες Χάρτη</a>` : '';
 
         return `
         <div class="list-item">
           <div class="list-item-main">
-            <div class="list-item-title">${h.name}</div>
-            <div class="list-item-sub">${h.address || ''}<br>${(h.specialties || []).join(' · ')}<br>${mapLink}</div>
+            <div class="list-item-title">${esc(h.name)}</div>
+            <div class="list-item-sub">${esc(h.address || '')}<br>${esc((h.specialties || []).join(' · '))}<br>${mapLink}</div>
           </div>
           <div class="list-item-right" style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
             ${distText ? `<span style="background:#E0F2FE; color:#0369A1; padding:4px 10px; border-radius:12px; font-size:0.75rem; font-weight:600; white-space:nowrap;">${distText}</span>` : ''}
-            ${h.phone ? `<a href="tel:${h.phone}" style="color:var(--primary);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></a>` : ''}
+            ${h.phone ? `<a href="tel:${safeTel(h.phone)}" aria-label="Κλήση" style="color:var(--primary);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></a>` : ''}
           </div>
         </div>
         `;
@@ -401,7 +418,7 @@ async function loadAirport(type = 'arrivals') {
       else if (/εν\s*πτή|airborne|departed/i.test(status)) dotClass = 'blue';
 
       return `
-        <div class="list-item"><div class="list-item-main"><div class="list-item-title">${f.alname || f.al || ''} ${flightNo} · ${dest}</div><div class="list-item-sub"><span class="status-dot ${dotClass}"></span>${status}</div></div><div class="list-item-right">${time}</div></div>
+        <div class="list-item"><div class="list-item-main"><div class="list-item-title">${esc(f.alname || f.al || '')} ${esc(flightNo)} · ${esc(dest)}</div><div class="list-item-sub"><span class="status-dot ${dotClass}"></span>${esc(status)}</div></div><div class="list-item-right">${esc(time)}</div></div>
       `;
     }).join('');
   } catch (e) { container.innerHTML = '<div class="empty-state">Σφάλμα φόρτωσης πτήσεων.</div>'; }
@@ -434,7 +451,7 @@ function initRoutes() {
         const routeRes = await fetch(`${API_BASE}/api/route-single?startLat=${userLat}&startLng=${userLng}&endLat=${geo.lat}&endLng=${geo.lon}`);
         const route = await routeRes.json();
         if (!route.success) { content.innerHTML = '<div class="empty-state">Αδυναμία υπολογισμού διαδρομής.</div>'; return; }
-        content.innerHTML = `<div style="text-align:center;padding:10px 0"><div style="font-size:2rem;font-weight:700;color:var(--primary)">${route.time_min} λεπτά</div><div style="color:var(--text-muted);margin-top:4px">${route.distance_km} χλμ</div><div style="margin-top:12px;font-size:0.9rem">${geo.address || to}</div></div>`;
+        content.innerHTML = `<div style="text-align:center;padding:10px 0"><div style="font-size:2rem;font-weight:700;color:var(--primary)">${route.time_min} λεπτά</div><div style="color:var(--text-muted);margin-top:4px">${route.distance_km} χλμ</div><div style="margin-top:12px;font-size:0.9rem">${esc(geo.address || to)}</div></div>`;
       } catch (e) { content.innerHTML = '<div class="empty-state">Σφάλμα.</div>'; }
     });
   }
@@ -493,7 +510,7 @@ async function fetchWorkRoute() {
         if (data.success) {
             container.innerHTML = `
                 <div style="font-size: 2rem; font-weight: 700; color: var(--primary);">${data.time_min} λεπτά</div>
-                <div style="font-size: 0.9rem; color: var(--text-muted); margin-top: 4px;">${data.distance_km} χλμ • ${workLocation.address.split(',')[0]}</div>
+                <div style="font-size: 0.9rem; color: var(--text-muted); margin-top: 4px;">${esc(data.distance_km)} χλμ • ${esc(String(workLocation.address || '').split(',')[0])}</div>
             `;
         } else { 
             container.innerHTML = '<p class="helper-text">Αδυναμία υπολογισμού.</p>'; 
@@ -528,7 +545,7 @@ async function openNotifications() {
             if (data.alerts && data.alerts.length > 0) {
                 html += `<h3 class="section-title" style="margin-top:0">Έκτακτα Δελτία</h3><ul class="eq-list" style="margin-bottom:20px">`;
                 data.alerts.forEach(a => {
-                    html += `<li><div class="eq-info"><strong>${a.title}</strong></div></li>`;
+                    html += `<li><div class="eq-info"><strong>${txt(a.title)}</strong></div></li>`;
                 });
                 html += '</ul>';
             }
@@ -539,7 +556,7 @@ async function openNotifications() {
             if (data.incidents && data.incidents.length > 0) {
                 html += `<h3 class="section-title">Τροχαία</h3><ul class="eq-list" style="margin-bottom:20px">`;
                 data.incidents.forEach(i => {
-                    html += `<li><div class="eq-info"><strong>${i.title}</strong><br><small>${formatTime(i.published_at)}</small></div></li>`;
+                    html += `<li><div class="eq-info"><strong>${txt(i.title)}</strong><br><small>${formatTime(i.published_at)}</small></div></li>`;
                 });
                 html += '</ul>';
             }
@@ -553,7 +570,7 @@ async function openNotifications() {
                     const mag = f.properties.mag || 0;
                     const place = f.properties.place || 'Άγνωστη περιοχή';
                     const time = new Date(f.properties.time).toLocaleString('el-GR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-                    html += `<li><div class="eq-info"><strong>${place}</strong><br><small>${time}</small></div><div class="eq-mag ${mag >= 5 ? 'high' : 'warn'}">${mag.toFixed(1)} R</div></li>`;
+                    html += `<li><div class="eq-info"><strong>${esc(place)}</strong><br><small>${esc(time)}${f.properties.distance_km != null ? ' · ~' + Number(f.properties.distance_km) + ' χλμ από την Καλαμαριά' : ''}</small></div><div class="eq-mag ${mag >= 5 ? 'high' : 'warn'}">${mag.toFixed(1)} R</div></li>`;
                 });
                 html += '</ul>';
             }
@@ -606,7 +623,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#btn-notifications')?.addEventListener('click', openNotifications);
 
   try {
-    const loc = await getLocation({ address: true });
+    const loc = await getLocation({ address: false });
     console.log('Θέση:', loc);
   } catch (e) {
     console.warn('Location detection failed', e);
