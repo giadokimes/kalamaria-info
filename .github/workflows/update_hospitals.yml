@@ -2,7 +2,9 @@ name: Update Hospitals JSON
 
 on:
   schedule:
-    - cron: '0 5 * * *'
+    # 08:15 Athens time in both summer (UTC+3) and winter (UTC+2); the script itself uses Athens time
+    - cron: '15 5 * * *'
+    - cron: '15 6 * * *'
   workflow_dispatch:
 
 jobs:
