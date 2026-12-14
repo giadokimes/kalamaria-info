@@ -4,6 +4,14 @@ import json
 from datetime import datetime, timedelta
 import io
 import calendar
+import sys
+from zoneinfo import ZoneInfo
+
+ATHENS = ZoneInfo("Europe/Athens")
+
+def athens_now():
+    # GitHub runners are in UTC; the duty roster follows Greek time (shift changes at 08:00 Athens)
+    return datetime.now(ATHENS).replace(tzinfo=None)
 
 # Οι μήνες όπως τους γράφει το 3ype.gr (π.χ. Nov, Dec)
 MONTHS_MAP = {1: "Jan", 2: "Feb", 3: "Mar", 4: "Apr", 5: "May", 6: "Jun", 7: "Jul", 8: "Aug", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dec"}
@@ -37,7 +45,7 @@ HOSPITAL_INFO = {
 }
 
 def find_excel_url():
-    now = datetime.now()
+    now = athens_now()
     
     # Δοκιμάζουμε τον τρέχοντα και τον επόμενο μήνα (για σιγουριά)
     for offset in range(0, 3):
@@ -74,7 +82,7 @@ def fetch_and_parse():
     response = requests.get(excel_url, headers=HEADERS)
     df = pd.read_excel(io.BytesIO(response.content), header=None)
     date_row = df.iloc[2]
-    now = datetime.now()
+    now = athens_now()
     target_date = now - timedelta(days=1) if now.hour < 8 else now
     target_date_str = target_date.strftime('%Y-%m-%d')
     
@@ -87,7 +95,7 @@ def fetch_and_parse():
                 
     if date_col_index == -1: 
         print("Δεν βρέθηκε ημερομηνία στο αρχείο.")
-        return []
+        return None
     
     hospitals_data = {}
     current_hospital = None
@@ -110,7 +118,14 @@ def fetch_and_parse():
     return result
 
 if __name__ == "__main__":
-    data = fetch_and_parse()
+    try:
+        data = fetch_and_parse()
+    except Exception as exc:
+        print(f"Σφάλμα: {exc}")
+        sys.exit(1)          # fail the workflow, keep the last good hospitals.json
+    if not data:
+        print("Κενό αποτέλεσμα: το hospitals.json ΔΕΝ αντικαταστάθηκε.")
+        sys.exit(1)
     with open("hospitals.json", "w", encoding="utf-8") as f:
         json.dump({"hospitals": data}, f, ensure_ascii=False, indent=2)
     print(f"Αποθηκεύτηκαν {len(data)} νοσοκομεία στο hospitals.json")
