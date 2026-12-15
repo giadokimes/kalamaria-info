@@ -2,13 +2,14 @@
 // Strategy: stale-while-revalidate for the app's own files (instant start, updates itself on the next open),
 // offline fallback to index.html, API calls always go to the network.
 // Bump CACHE_NAME when you change the list below.
-const CACHE_NAME = 'kalamaria-info-v16';
+const CACHE_NAME = 'kalamaria-info-v17';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './style.css',
   './app.js',
   './geo.js',
+  './metro.js',
   './geo/kalamaria-geo.json',
   './manifest.json',
   './icon-192.png',
@@ -38,6 +39,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;     // other sites (API worker, maps) go straight to the network
   if (url.pathname.includes('/api/')) return;
+  if (url.pathname.endsWith('/notices.json')) return;   // announcements: always fresh from the network
 
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {

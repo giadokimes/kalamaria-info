@@ -1,6 +1,6 @@
 /**
  * Καλαμαριά-info – Frontend
- * Version 1.9 – Full Stable Release
+ * Version 1.10 – Full Stable Release
  */
 
 const API_BASE = 'https://kalamaria-api.sinoriakos.workers.dev';
@@ -11,6 +11,14 @@ function decodeEntities(s) { const t = document.createElement('textarea'); t.inn
 function txt(s) { return esc(decodeEntities(s)); }           // RSS text may contain entities such as &#8211;
 function safeUrl(u) { try { const x = new URL(u, location.href); return (x.protocol === 'https:' || x.protocol === 'http:') ? esc(x.href) : '#'; } catch (e) { return '#'; } }
 function safeTel(p) { return esc(String(p ?? '').replace(/[^0-9+]/g, '')); }
+
+// Time in Athens regardless of the phone's own timezone (greeting, pharmacy hours, metro hours)
+function athensNow() {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Athens', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+  const get = (t) => (parts.find(p => p.type === t) || {}).value;
+  const dayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  return { day: dayMap[get('weekday')], minutes: (parseInt(get('hour'), 10) % 24) * 60 + parseInt(get('minute'), 10) };
+}
 
 let userLat = 40.5816;
 let userLng = 22.9517;
@@ -28,7 +36,7 @@ function formatTime(dateStr) {
 }
 
 function setGreeting() {
-  const h = new Date().getHours();
+  const h = Math.floor(athensNow().minutes / 60);
   let text = 'Καλημέρα!';
   if (h >= 12 && h < 17) text = 'Καλό μεσημέρι!';
   else if (h >= 17 && h < 22) text = 'Καλό απόγευμα!';
@@ -67,7 +75,7 @@ function speedClass(speed) {
   return 'bad';
 }
 
-function showView(viewName) {
+function showView(viewName, opts = {}) {
   $$('.tab-content').forEach(t => t.classList.remove('active'));
   $$('.nav-item').forEach(n => n.classList.remove('active'));
   const target = $(`#view-${viewName}`);
@@ -77,7 +85,13 @@ function showView(viewName) {
 
   if (viewName === 'transit') loadOasthLive();
   if (viewName === 'news') loadNews();
-  if (viewName === 'health') loadHealth('pharmacies');
+  if (viewName === 'health') {
+    const tab = opts.health === 'hospitals' ? 'hospitals' : 'pharmacies';
+    $$('.tab-mini[data-health]').forEach(b => b.classList.toggle('active', b.dataset.health === tab));
+    loadHealth(tab);
+  }
+  if (viewName === 'metro') renderMetroView();
+  if (viewName === 'home') renderNow();
   if (viewName === 'airport') loadAirport('arrivals');
 }
 
@@ -85,7 +99,7 @@ function initNavigation() {
   $$('.nav-item, .qa-btn, .menu-item[data-view]').forEach(btn => {
     btn.addEventListener('click', (e) => {
       const view = btn.dataset.view;
-      if (view) { e.preventDefault(); showView(view); }
+      if (view) { e.preventDefault(); showView(view, { health: btn.dataset.health }); }
     });
   });
 }
@@ -95,6 +109,7 @@ async function getLocation(opts = {}) {
     const r = await window.KalamariaGeo.detect({ address: !!opts.address });
     userLat = r.lat;
     userLng = r.lng;
+    window.__userInside = r.inside;
     // Προαιρετικά: ενημέρωσε UI αν θέλεις
     if (r.address) {
       const el = document.getElementById('user-address');
@@ -130,7 +145,7 @@ function getDistance(lat1, lon1, lat2, lon2) {
 
 function isOpenNow(hoursString) {
     if (!hoursString) return true;
-    const now = new Date(); const cur = now.getHours() * 60 + now.getMinutes();
+    const cur = athensNow().minutes;
     const ranges = String(hoursString).split(',').map(r => r.trim()).filter(Boolean);
     let parsedAny = false;
     for (const r of ranges) {
@@ -162,6 +177,7 @@ async function loadWeather() {
   } catch (e) {
     $('#weather-text').textContent = 'Μη διαθέσιμο';
   }
+  renderNow();
 }
 
 async function loadTrafficHome() {
@@ -259,6 +275,7 @@ async function loadTrafficHome() {
       }
     }
   } catch (e) { console.error('Traffic home error', e); }
+  renderNow();
 }
 
 function updateRoadSpeed(id, d) {
@@ -586,6 +603,117 @@ async function openNotifications() {
     }
 }
 
+// ===================== «Τώρα στην Καλαμαριά», μετρό, ειδοποιήσεις =====================
+// Όλα τα παρακάτω χρησιμοποιούν στατικά δεδομένα ή δεδομένα που ήδη έχουν φορτωθεί: καμία νέα κλήση στον Worker.
+
+function renderNow() {
+  const M = window.KalamariaMetro;
+  const list = $('#now-list');
+  if (!M || !list) return;
+  const t = athensNow();
+  const slot = M.slot(t.minutes);
+  const slotLabel = { morning: 'Πρωί', noon: 'Μεσημέρι', evening: 'Απόγευμα', night: 'Νύχτα' }[slot];
+  const clock = M.fmt(t.minutes);
+
+  const rows = [];
+  const st = M.status(t.day, t.minutes);
+  const d = M.describe(st);
+  rows.push({ k: 'Μετρό', v: d.headline + ', ' + d.short, tone: d.tone });
+
+  const trafficEl = $('#traffic-level-text');
+  const traffic = trafficEl ? trafficEl.textContent.trim() : '';
+  if (traffic && traffic !== '—' && traffic !== 'Μη διαθέσιμο') {
+    const tone = ((trafficEl.className || '').match(/good|medium|bad/) || [])[0] || '';
+    rows.push({ k: 'Κίνηση', v: traffic, tone });
+  }
+  const temp = ($('#weather-temp') ? $('#weather-temp').textContent : '').trim();
+  const wtxt = ($('#weather-text') ? $('#weather-text').textContent : '').trim();
+  if (temp && !temp.startsWith('--') && wtxt && !/Φόρτωση|Μη διαθέσιμο/.test(wtxt)) rows.push({ k: 'Καιρός', v: temp + ' · ' + wtxt, tone: '' });
+
+  if (slot === 'night') rows.push({ k: 'Εφημερίες', v: 'Φαρμακεία και νοσοκομεία που εφημερεύουν απόψε', tone: '' });
+  if (window.__userInside === false) rows.push({ k: 'Θέση', v: 'Βρίσκεσαι εκτός Καλαμαριάς', tone: '' });
+
+  list.innerHTML = rows.map(r => `<li><span class="k">${esc(r.k)}</span><span class="v ${esc(r.tone || '')}">${esc(r.v)}</span></li>`).join('');
+  const label = $('#now-label');
+  if (label) label.textContent = slotLabel + ' · ' + clock;
+
+  const actionsByslot = {
+    night:   [['Εφημερεύοντα φαρμακεία', 'health', ''], ['Νοσοκομεία', 'health', 'hospitals'], ['Έκτακτη ανάγκη', '', 'emergency']],
+    morning: [['Μετρό', 'metro', ''], ['Λεωφορεία', 'transit', '']],
+    noon:    [['Φαρμακείο τώρα', 'health', ''], ['Λεωφορεία', 'transit', '']],
+    evening: [['Φαρμακείο τώρα', 'health', ''], ['Μετρό', 'metro', '']]
+  }[slot];
+  const actions = $('#now-actions');
+  if (actions) {
+    actions.innerHTML = actionsByslot.map(([text, view, extra], i) => {
+      const cls = 'now-action' + (i === 0 ? '' : ' secondary');
+      if (extra === 'emergency') return `<button class="${cls}" data-action="emergency">${esc(text)}</button>`;
+      return `<button class="${cls}" data-view="${esc(view)}"${extra ? ` data-health="${esc(extra)}"` : ''}>${esc(text)}</button>`;
+    }).join('');
+  }
+}
+
+function renderMetroView() {
+  const M = window.KalamariaMetro;
+  if (!M) return;
+  const t = athensNow();
+  const d = M.describe(M.status(t.day, t.minutes));
+
+  const statusEl = $('#metro-status');
+  if (statusEl) statusEl.innerHTML = `<div class="metro-status ${esc(d.tone)}"><strong>${esc(d.headline)}</strong><span>${esc(d.detail)}</span></div>`;
+
+  const hoursEl = $('#metro-hours');
+  if (hoursEl) hoursEl.innerHTML = M.HOURS_TABLE.map(r => `<div class="metro-row"><span>${esc(r[0])}</span><strong>${esc(r[1])}</strong></div>`).join('') +
+    '<p class="helper-text">Οι ώρες αφορούν την πρώτη και την τελευταία αναχώρηση από τους τερματικούς σταθμούς (Νέος Σιδηροδρομικός Σταθμός, Νέα Ελβετία, Μίκρα). Σε ενδιάμεσους σταθμούς οι ώρες διαφέρουν λίγα λεπτά.</p>';
+
+  const stEl = $('#metro-stations');
+  if (stEl) stEl.innerHTML = M.STATIONS.map(n => `<a class="metro-station" href="${esc(M.mapsUrl(n))}" target="_blank" rel="noopener"><span class="metro-dot"></span><span class="metro-name">${esc(n)}</span><small>Οδηγίες περπατήματος</small></a>`).join('');
+
+  const infoEl = $('#metro-info');
+  if (infoEl) infoEl.innerHTML =
+    `<p>Συχνότητα (ενδεικτικά): περίπου κάθε ${esc(M.HEADWAY_MAIN)} λεπτά στο κεντρικό τμήμα και κάθε ${esc(M.HEADWAY_KALAMARIA)} λεπτά προς την Καλαμαριά.</p>` +
+    '<p>Διάρκεια διαδρομής (ενδεικτικά): Μίκρα μέχρι Νέο Σιδηροδρομικό Σταθμό 24 έως 26 λεπτά, Καλαμαριά μέχρι το κέντρο κάτω από 20 λεπτά.</p>' +
+    '<p>Ο κλάδος της Καλαμαριάς συνδέεται με τη βασική γραμμή στον σταθμό 25ης Μαρτίου.</p>' +
+    `<p><a class="inline-link" href="${esc(M.OFFICIAL_URL)}" target="_blank" rel="noopener">Επίσημη ενημέρωση και ανακοινώσεις Μετρό Θεσσαλονίκης</a></p>`;
+}
+
+async function loadNotices() {
+  let items = [];
+  try {
+    const res = await fetch('notices.json', { cache: 'no-store' });
+    if (res.ok) items = (await res.json()).notices || [];
+  } catch (e) { /* no notices or offline: show none */ }
+  const now = Date.now();
+  window.__notices = items.filter(n => n && n.text &&
+    (!n.from || now >= Date.parse(n.from)) && (!n.to || now <= Date.parse(n.to)));
+  renderNotices();
+}
+
+function renderNotices() {
+  const active = window.__notices || [];
+  const html = active.map(n =>
+    `<div class="notice ${n.level === 'info' ? 'info' : 'warn'}" role="status"><strong>${txt(n.text)}</strong>${n.source ? `<small>Πηγή: ${txt(n.source)}</small>` : ''}</div>`).join('');
+  $$('.notice-slot').forEach(el => { el.innerHTML = html; el.hidden = active.length === 0; });
+}
+
+function initQuickActions() {
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-action="emergency"]')) {
+      const sheet = $('#emergency-sheet');
+      if (!sheet) return;
+      sheet.hidden = !sheet.hidden;
+      if (!sheet.hidden) sheet.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+    const n = e.target.closest('.now-action[data-view]');
+    if (n) showView(n.dataset.view, { health: n.dataset.health });
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { setGreeting(); renderNow(); loadNotices(); }
+  });
+  setInterval(() => { setGreeting(); renderNow(); }, 60 * 1000);
+}
+
 function initPWA() {
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -611,6 +739,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   initFlightTabs();
   initRoutes();
   initPWA();
+  initQuickActions();
+  renderNow();
+  loadNotices();
 
   if (workLocation) {
       document.getElementById('work-route-card').hidden = false;

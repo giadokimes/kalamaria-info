@@ -271,3 +271,48 @@ body {
 .loading-text { color: var(--text-muted); font-size: 0.9rem; text-align: center; padding: 20px 0; }
 .hidden { display: none !important; }
 .empty-state { text-align: center; padding: 24px 16px; color: var(--text-muted); font-size: 0.9rem; }
+
+/* ---------- v1.9: Τώρα στην Καλαμαριά, γρήγορες ενέργειες, μετρό, ανακοινώσεις ---------- */
+.now-card { border-left: 4px solid var(--primary); }
+.now-list { list-style: none; display: grid; gap: 8px; margin-bottom: 12px; }
+.now-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 0.9rem; }
+.now-list .k { color: var(--text-muted); white-space: nowrap; }
+.now-list .v { font-weight: 600; text-align: right; }
+.now-list .v.good { color: #15803D; }
+.now-list .v.medium { color: #C2410C; }
+.now-list .v.bad { color: #B91C1C; }
+.now-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.now-action { flex: 1 1 auto; min-height: 44px; padding: 10px 14px; border: none; border-radius: 12px; background: var(--primary); color: #fff; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+.now-action.secondary { background: #E6F1EF; color: var(--primary-dark); }
+
+.quick-actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 0 0 14px; }
+.qa-btn { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; padding: 10px 2px; min-height: 68px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; color: var(--primary); font-size: 0.68rem; font-weight: 600; text-align: center; cursor: pointer; box-shadow: var(--shadow); }
+.qa-btn span { color: var(--text); line-height: 1.2; }
+@media (max-width: 340px) { .quick-actions { grid-template-columns: repeat(3, 1fr); } }
+
+.emergency-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.emergency-link { display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 12px; background: #FEF2F2; border: 1px solid #FECACA; color: #7F1D1D; text-decoration: none; }
+.emergency-link strong { font-size: 1.5rem; }
+.emergency-link span { font-size: 0.75rem; }
+
+.notice-slot { margin-bottom: 12px; }
+.notice { padding: 12px 14px; border-radius: 12px; margin-bottom: 8px; font-size: 0.88rem; line-height: 1.4; }
+.notice.warn { background: #FFF7ED; border: 1px solid #FDBA74; color: #7C2D12; }
+.notice.info { background: #EFF6FF; border: 1px solid #93C5FD; color: #1E3A8A; }
+.notice small { display: block; margin-top: 6px; font-weight: 400; opacity: 0.85; }
+
+.metro-status { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; border-left: 4px solid var(--border); background: #F9FAFB; }
+.metro-status strong { font-size: 1.05rem; }
+.metro-status span { font-size: 0.85rem; color: var(--text-muted); }
+.metro-status.good { border-left-color: var(--green); }
+.metro-status.medium { border-left-color: var(--orange); }
+.metro-status.bad { border-left-color: var(--red); }
+.metro-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 0.92rem; }
+.metro-row:last-of-type { border-bottom: none; }
+.metro-station { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); color: var(--text); text-decoration: none; min-height: 44px; }
+.metro-station:last-child { border-bottom: none; }
+.metro-dot { width: 12px; height: 12px; border-radius: 50%; border: 3px solid var(--primary); background: #fff; flex: none; }
+.metro-name { font-weight: 600; flex: 1; }
+.metro-station small { color: var(--primary); font-weight: 600; font-size: 0.75rem; }
+.metro-info p { font-size: 0.88rem; line-height: 1.45; margin-bottom: 8px; color: var(--text); }
+.inline-link { color: var(--primary); font-weight: 600; }

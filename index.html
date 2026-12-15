@@ -52,6 +52,37 @@
         <p>Ενημέρωση • Κίνηση • Καθημερινότητα</p>
       </div>
 
+      <div class="notice-slot" hidden></div>
+
+      <!-- Τώρα στην Καλαμαριά: αλλάζει με την ώρα -->
+      <section class="card now-card" id="now-card" aria-live="polite">
+        <div class="card-title-row">
+          <h3>Τώρα στην Καλαμαριά</h3>
+          <span class="timestamp" id="now-label">—</span>
+        </div>
+        <ul class="now-list" id="now-list"></ul>
+        <div class="now-actions" id="now-actions"></div>
+      </section>
+
+      <!-- Γρήγορες ενέργειες -->
+      <nav class="quick-actions" aria-label="Γρήγορες ενέργειες">
+        <button class="qa-btn" data-view="health"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg><span>Φαρμακείο τώρα</span></button>
+        <button class="qa-btn" data-view="health" data-health="hospitals"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v16"/><path d="M12 8v6M9 11h6"/></svg><span>Νοσοκομεία</span></button>
+        <button class="qa-btn" data-view="transit"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="14" rx="2"/><path d="M4 11h16M8 17v3M16 17v3"/></svg><span>Λεωφορεία</span></button>
+        <button class="qa-btn" data-view="metro"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l2-4M15 21l-2-4"/></svg><span>Μετρό</span></button>
+        <button class="qa-btn" data-action="emergency"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>Έκτακτη ανάγκη</span></button>
+      </nav>
+
+      <section class="card" id="emergency-sheet" hidden>
+        <div class="card-title-row"><h3>Τηλέφωνα έκτακτης ανάγκης</h3></div>
+        <div class="emergency-grid">
+          <a class="emergency-link" href="tel:112"><strong>112</strong><span>Ευρωπαϊκός αριθμός έκτακτης ανάγκης</span></a>
+          <a class="emergency-link" href="tel:166"><strong>166</strong><span>ΕΚΑΒ, ασθενοφόρο</span></a>
+          <a class="emergency-link" href="tel:100"><strong>100</strong><span>Αστυνομία</span></a>
+          <a class="emergency-link" href="tel:199"><strong>199</strong><span>Πυροσβεστική</span></a>
+        </div>
+      </section>
+
       <!-- Καιρός -->
       <section class="card weather-card" id="weather-card">
         <div class="weather-top">
@@ -196,6 +227,30 @@
       </section>
     </div>
 
+    <!-- ===================== ΜΕΤΡΟ ===================== -->
+    <div id="view-metro" class="tab-content">
+      <div class="page-header">
+        <h2>Μετρό Θεσσαλονίκης</h2>
+      </div>
+      <div class="notice-slot" hidden></div>
+      <section class="card">
+        <div class="card-title-row"><h3>Τώρα</h3></div>
+        <div id="metro-status"></div>
+      </section>
+      <section class="card">
+        <div class="card-title-row"><h3>Ωράριο</h3></div>
+        <div id="metro-hours"></div>
+      </section>
+      <section class="card">
+        <div class="card-title-row"><h3>Σταθμοί Καλαμαριάς</h3></div>
+        <div id="metro-stations"></div>
+      </section>
+      <section class="card">
+        <div class="card-title-row"><h3>Χρήσιμα</h3></div>
+        <div id="metro-info" class="metro-info"></div>
+      </section>
+    </div>
+
     <!-- ===================== ΔΙΑΔΡΟΜΗ ===================== -->
     <div id="view-routes" class="tab-content">
       <div class="page-header">
@@ -290,6 +345,9 @@
           <p id="work-address-status"></p>
         </div>
 
+        <button class="menu-item" data-view="metro">
+          <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l2-4M15 21l-2-4"/></svg></span> Μετρό
+        </button>
         <button class="menu-item" data-view="routes">
           <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span> Διαδρομές
         </button>
@@ -309,7 +367,7 @@
 
       <section class="card">
         <p class="about-text">
-          <strong>Καλαμαριά-info</strong> v1.9<br>
+          <strong>Καλαμαριά-info</strong> v1.10<br>
           Ανεξάρτητη, ανεπίσημη εφαρμογή ενημέρωσης για τους πολίτες της Καλαμαριάς. Δεν συνδέεται με τον Δήμο Καλαμαριάς ή την ΕΛ.ΑΣ.<br>
           Δεδομένα: ΟΑΣΘ, Open-Meteo, TomTom, open247.gr, 3η ΥΠΕ, rthess.gr, Αεροδρόμιο Θεσσαλονίκης, USGS, kalamaria.gr.<br>
           Η τοποθεσία σου χρησιμοποιείται μόνο στη συσκευή σου και για τον υπολογισμό κοντινών στάσεων και διαδρομών· δεν αποθηκεύεται.
@@ -355,6 +413,7 @@
   </nav>
 
   <script src="geo.js"></script>
+  <script src="metro.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
