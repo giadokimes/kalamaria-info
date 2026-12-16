@@ -1,0 +1,47 @@
+# GTFS Producer - παράγει ΜΟΝΟ στατικά δεδομένα στον φάκελο data/.
+# Δεν αγγίζει worker / app / live endpoints. Δεν χρειάζεται κανένα secret.
+# Σημείωση: το GitHub schedule είναι best-effort (μπορεί να καθυστερήσει) και
+# απενεργοποιείται μετά από 60 ημέρες αδράνειας του repo. Γι' αυτό υπάρχει
+# και χειροκίνητη εκκίνηση (workflow_dispatch).
+
+name: GTFS Producer
+
+on:
+  schedule:
+    - cron: "20 3 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gtfs-producer
+  cancel-in-progress: false
+
+jobs:
+  produce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run producer
+        run: python tools/gtfs_producer.py
+
+      - name: Commit data (only data/)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "Καμία αλλαγή στα δεδομένα."
+          else
+            git commit -m "GTFS producer: data update $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push
+          fi
