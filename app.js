@@ -1,15 +1,14 @@
 /**
  * Καλαμαριά-info – Frontend
- * Version 1.11 – Data-integrity pass
- * Αλλαγές 1.10 -> 1.11:
- *  - Προορισμοί: τα chips χρησιμοποιούν τις συντεταγμένες τους (όχι geocode ονόματος).
- *    Λεξικό POI + τοπικό bias + έλεγχος απόστασης για ελεύθερο κείμενο.
- *  - Πτήσεις: αγνόηση κενού esti ("-0001-11-30..."), κατάργηση του "00:00 -> Τώρα".
- *  - Timestamps σε καιρό / κίνηση / πτήσεις / στάσεις, από την ηλικία των ΔΕΔΟΜΕΝΩΝ.
- *  - Κίνηση: επίπεδο από ratio (όχι απόλυτη ταχύτητα), μ.ο. μόνο αστικών οδών,
- *    staleness από updatedAt (όχι από checkedAt).
- *  - Φαρμακεία: απόρριψη κατεστραμμένων εγγραφών, ειλικρινής ένδειξη άγνωστης απόστασης.
- *  - Λεωφορεία/Μετρό: αφαίρεση διπλότυπων από τη μπάρα γρήγορων ενεργειών.
+ * Version 1.12 – Live positions + honest freshness
+ * 1.11: POI chips με επαληθευμένες συντεταγμένες, τοπικό geocode bias + έλεγχος απόστασης,
+ *       πτήσεις χωρίς το sentinel "Τώρα", timestamps από ηλικία ΔΕΔΟΜΕΝΩΝ,
+ *       κίνηση από ratio + μ.ο. αστικών οδών + staleness από updatedAt,
+ *       φίλτρο κατεστραμμένων φαρμακείων, dedupe Λεωφορεία/Μετρό.
+ * 1.12: ζωντανές θέσεις οχημάτων (/api/oasth/nearby) στη καρτέλα Λεωφορεία,
+ *       timestamp στάσεων/θέσεων από το updatedAt του Worker,
+ *       αποκωδικοποίηση & χαρτογράφηση ελληνικών status πτήσεων (&nbsp;, Άφιξη, Αναχώρησε...),
+ *       ειλικρινής ένδειξη όταν τα νέα δεν ανανεώνονται.
  */
 
 const API_BASE = 'https://kalamaria-api.sinoriakos.workers.dev';
@@ -17,11 +16,10 @@ const API_BASE = 'https://kalamaria-api.sinoriakos.workers.dev';
 // --- Safe output helpers: anything coming from RSS / external APIs / user input goes through these before innerHTML ---
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function decodeEntities(s) { const t = document.createElement('textarea'); t.innerHTML = String(s ?? ''); return t.value; }
-function txt(s) { return esc(decodeEntities(s)); }           // RSS text may contain entities such as &#8211;
+function txt(s) { return esc(decodeEntities(s)); }
 function safeUrl(u) { try { const x = new URL(u, location.href); return (x.protocol === 'https:' || x.protocol === 'http:') ? esc(x.href) : '#'; } catch (e) { return '#'; } }
 function safeTel(p) { return esc(String(p ?? '').replace(/[^0-9+]/g, '')); }
 
-// Time in Athens regardless of the phone's own timezone (greeting, pharmacy hours, metro hours)
 function athensNow() {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Athens', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
   const get = (t) => (parts.find(p => p.type === t) || {}).value;
@@ -78,16 +76,34 @@ const POI = {
 };
 function normQ(s) {
   return String(s || '').toUpperCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/[^A-ZΑ-Ω0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 function resolveDestination(q) {
   const n = normQ(q);
   if (!n) return null;
-  if (n === 'ΚΤΕΛ') return POI['ΚΤΕΛ ΜΑΚΕΔΟΝΙΑΣ'];   // εξ ορισμού ο κύριος υπεραστικός σταθμός
+  if (n === 'ΚΤΕΛ') return POI['ΚΤΕΛ ΜΑΚΕΔΟΝΙΑΣ'];
   if (POI[n]) return POI[n];
   for (const key of Object.keys(POI)) { if (n.includes(key)) return POI[key]; }
   return null;
+}
+
+// --- Patch styles 1.12: μόνο τα νέα στοιχεία, χωρίς να πειράζεται το style.css ---
+function injectPatchStyles() {
+  if (document.getElementById('patch-styles-112')) return;
+  const s = document.createElement('style');
+  s.id = 'patch-styles-112';
+  s.textContent = [
+    '.timestamp.stale{color:#B91C1C;font-weight:600}',
+    '.status-dot.red{background:#DC2626}',
+    '.news-stale{background:#FEF3C7;border:1px solid #F59E0B;color:#92400E;border-radius:12px;padding:10px 12px;font-size:.8rem;margin:0 0 12px;line-height:1.4}',
+    '.bus-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid rgba(15,91,79,.12)}',
+    '.bus-row:last-child{border-bottom:0}',
+    '.bus-dist{margin-left:auto;font-weight:700;color:var(--primary,#0F5B4F);font-size:.85rem;white-space:nowrap}',
+    '.bus-veh{color:var(--text-muted,#6B7280);font-size:.75rem}',
+    '.nearby-lines{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}'
+  ].join('\n');
+  document.head.appendChild(s);
 }
 
 function setGreeting() {
@@ -262,7 +278,6 @@ async function loadTrafficHome() {
     if (trafficRes && trafficRes.ok) {
       const traffic = await trafficRes.json();
       dataUpdatedAt = traffic.updatedAt || traffic.checkedAt || null;
-      // Ηλικία ΔΕΔΟΜΕΝΩΝ (updatedAt), όχι heartbeat του cron (checkedAt).
       stale = !!dataUpdatedAt && (Date.now() - Date.parse(dataUpdatedAt) > 90 * 60 * 1000);
       if (traffic.summary) {
         const { details } = traffic.summary;
@@ -275,7 +290,6 @@ async function loadTrafficHome() {
           else if (lvl === 'medium') { yellow++; mediumCount++; }
           else { red++; highCount++; }
 
-          // Μέση ταχύτητα μόνο από αστικές οδούς (όχι τμήματα τύπου αυτοκινητόδρομου).
           if ((Number(d.freeFlowSpeed) || 0) < 70) { urbanSum += (Number(d.currentSpeed) || 0); urbanCount++; }
 
           const name = (d.name || '').toLowerCase();
@@ -362,6 +376,45 @@ function updateRoadSpeed(id, d, lvl) {
   el.className = 'road-speed ' + ({ low: 'good', medium: 'medium', high: 'bad' }[lvl || ratioLevel(d)] || 'medium');
 }
 
+// --- Ζωντανές θέσεις οχημάτων (το ανακτημένο scraping dedomeno.gr) ---
+function ensureTransitExtras() {
+  const view = $('#view-transit');
+  if (!view || document.getElementById('nearby-card')) return;
+  const sec = document.createElement('section');
+  sec.className = 'card';
+  sec.id = 'nearby-card';
+  sec.innerHTML = '<div class="card-title-row"><h3>Ζωντανές θέσεις λεωφορείων</h3><span class="timestamp" id="nearby-updated">—</span></div>' +
+    '<p class="helper-text" style="margin:0 0 8px">Θέσεις οχημάτων σε ακτίνα 4 χλμ (πηγή: dedomeno.gr). Δεν είναι αφίξεις στη στάση.</p>' +
+    '<div id="nearby-content"><p class="loading-text">Φόρτωση θέσεων...</p></div>';
+  view.appendChild(sec);
+}
+
+async function loadOasthNearby(lat, lng) {
+  ensureTransitExtras();
+  const container = $('#nearby-content');
+  if (!container) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/oasth/nearby?lat=${lat}&lng=${lng}`);
+    const data = await res.json();
+    if (!data.success || !Array.isArray(data.buses) || data.buses.length === 0) {
+      container.innerHTML = '<div class="empty-state">Δεν εντοπίστηκαν οχήματα κοντά αυτή τη στιγμή.</div>';
+      setStamp('nearby-updated', data.updatedAt || new Date().toISOString(), { fetch: !data.updatedAt });
+      return;
+    }
+    const lines = [...new Set(data.buses.map(b => b.line))];
+    const summary = '<div class="nearby-lines">' + lines.map(l => `<span class="line-badge">${esc(l)}</span>`).join('') + '</div>';
+    const rows = data.buses.slice(0, 15).map(b => {
+      const d = Number(b.distance_m);
+      const dist = d < 1000 ? d + ' μ' : (d / 1000).toFixed(1) + ' χλμ';
+      return `<div class="bus-row"><span class="line-badge">${esc(b.line)}</span><span class="bus-veh">όχημα #${esc(b.vehicle)}</span><span class="bus-dist">${dist}</span></div>`;
+    }).join('');
+    container.innerHTML = summary + rows;
+    setStamp('nearby-updated', data.updatedAt || new Date().toISOString(), { fetch: !data.updatedAt });
+  } catch (e) {
+    container.innerHTML = '<div class="empty-state">Σφάλμα φόρτωσης θέσεων.</div>';
+  }
+}
+
 async function loadOasthLive() {
   const container = $('#oasth-live-content');
   if (!container) return;
@@ -374,6 +427,7 @@ async function loadOasthLive() {
 
     if (!data.success || !data.stops || data.stops.length === 0) {
       container.innerHTML = `<div class="empty-state">${esc(data.error || 'Δεν βρέθηκαν κοντινές στάσεις.')}</div>`;
+      loadOasthNearby(lat, lng);
       return;
     }
 
@@ -391,8 +445,8 @@ async function loadOasthLive() {
     });
 
     container.innerHTML = html;
-    // Ο Worker δεν στέλνει ακόμα ώρα δεδομένων για τις στάσεις: δείχνουμε ειλικρινώς ώρα ΛΗΨΗΣ.
-    setStamp('oasth-updated', new Date().toISOString(), { fetch: true });
+    setStamp('oasth-updated', data.updatedAt || new Date().toISOString(), { fetch: !data.updatedAt });
+    loadOasthNearby(lat, lng);
   } catch (e) {
     container.innerHTML = '<div class="empty-state">Σφάλμα φόρτωσης αφίξεων.</div>';
   }
@@ -407,7 +461,15 @@ async function loadNews() {
     const data = await res.json();
     const items = data.items || [];
     if (items.length === 0) { container.innerHTML = '<div class="empty-state">Δεν υπάρχουν πρόσφατα νέα.</div>'; return; }
-    container.innerHTML = items.slice(0, 10).map(item => `
+
+    const dates = items.map(i => i.date ? Date.parse(i.date) : NaN).filter(t => !isNaN(t));
+    const newest = dates.length ? Math.max(...dates) : null;
+    const staleNews = newest !== null && (Date.now() - newest > 48 * 3600 * 1000);
+    const banner = staleNews
+      ? `<div class="news-stale">Τα νέα δεν ανανεώνονται αυτή τη στιγμή. Τελευταία δημοσίευση: ${new Date(newest).toLocaleDateString('el-GR')}.</div>`
+      : '';
+
+    container.innerHTML = banner + items.slice(0, 10).map(item => `
       <article class="news-card"><a href="${safeUrl(item.link)}" target="_blank" rel="noopener"><h3 class="news-title">${txt(item.title)}</h3><div class="news-meta">${item.date ? new Date(item.date).toLocaleDateString('el-GR') : ''}</div></a></article>
     `).join('');
   } catch (e) { container.innerHTML = '<div class="empty-state">Σφάλμα φόρτωσης νέων.</div>'; }
@@ -423,7 +485,6 @@ async function loadHealth(type = 'pharmacies') {
       const data = await res.json();
       let list = data.pharmacies || [];
 
-      // Απόρριψη κατεστραμμένων εγγραφών (το parsing μερικές φορές «κολλάει» κείμενο άλλης ενότητας στα hours).
       list = list.filter(p => p && p.name && !/Φαρμακεία|Διημερεύοντα|Εφημερεύοντα/i.test(String(p.hours || '')));
       list = list.filter(p => isOpenNow(p.hours));
       list.forEach(p => { p.distance = getDistance(userLat, userLng, p.lat, p.lon); });
@@ -515,18 +576,21 @@ async function loadAirport(type = 'arrivals') {
       const esti = validFlightTime(f.esti);
       const time = esti || sched || '—';
       const sub = (esti && sched && esti !== sched) ? `προγρ. ${sched}` : '';
-      let status = String(f.status || '').replace(/\s+/g, ' ').trim();
+
+      // Το SKG στέλνει μερικές φορές "&nbsp;" ή ελληνικά status («Άφιξη 11:58»).
+      let status = decodeEntities(String(f.status || '')).replace(/\s+/g, ' ').trim();
+      let dotClass = 'gray';
+      if (/ακυρ|cancel/i.test(status)) dotClass = 'red';
+      else if (/καθυστ|delay/i.test(status)) dotClass = 'orange';
+      else if (/αφιξ|προσγει|landed|arrived/i.test(status)) dotClass = 'green';
+      else if (/αναχωρ|εν\s*πτή|airborne|departed|επιβιβ|boarding/i.test(status)) dotClass = 'blue';
+
       if (!status) {
         if (sched) {
           const [hh, mm] = sched.split(':').map(Number);
           status = (hh * 60 + mm) > nowMin ? 'Προγραμματισμένη' : 'Χωρίς ζωντανή κατάσταση';
         } else status = '—';
       }
-
-      let dotClass = 'gray';
-      if (/προσγει|landed|arrived/i.test(status)) dotClass = 'green';
-      else if (/καθυστ|delay/i.test(status)) dotClass = 'orange';
-      else if (/εν\s*πτή|airborne|departed/i.test(status)) dotClass = 'blue';
 
       return `
         <div class="list-item"><div class="list-item-main"><div class="list-item-title">${esc(f.alname || f.al || '')} ${esc(flightNo)} · ${esc(dest)}</div><div class="list-item-sub"><span class="status-dot ${dotClass}"></span>${esc(status)}${sub ? ' · ' + esc(sub) : ''}</div></div><div class="list-item-right">${esc(time)}</div></div>
@@ -550,7 +614,6 @@ function initFlightTabs() {
 }
 
 function initRoutes() {
-  // Τα chips κουβαλούν ΕΠΑΛΗΘΕΥΜΕΝΕΣ συντεταγμένες: τις χρησιμοποιούμε απευθείας.
   const ktelChip = document.querySelector('.dest-chip[data-name="ΚΤΕΛ"]');
   if (ktelChip) { ktelChip.dataset.name = 'ΚΤΕΛ ΜΑΚΕΔΟΝΙΑΣ'; ktelChip.textContent = 'ΚΤΕΛ Μακεδονίας'; }
   const quick = $('#quick-dests');
@@ -578,7 +641,6 @@ function initRoutes() {
         let label = dest ? dest.name : to;
 
         if (!dest) {
-          // Ελεύθερο κείμενο: geocode με ΙΣΧΥΡΟ τοπικό bias, όχι πανελλαδικά.
           const geoRes = await fetch(`${API_BASE}/api/geocode?q=${encodeURIComponent(to)}&lat=${userLat}&lon=${userLng}&radius=15000`);
           const geo = await geoRes.json();
           if (!geo.success) { content.innerHTML = '<div class="empty-state">Δεν βρέθηκε η διεύθυνση.</div>'; return; }
@@ -606,7 +668,6 @@ function initRoutes() {
       const content = $('#route-result-content');
       $('#route-result-card').hidden = false;
       if (isFinite(lat) && isFinite(lng)) {
-        // Απευθείας διαδρομή με τις συντεταγμένες του chip (χωρίς geocode).
         content.innerHTML = '<p class="loading-text">Υπολογισμός...</p>';
         fetch(`${API_BASE}/api/route-single?startLat=${userLat}&startLng=${userLng}&endLat=${lat}&endLng=${lng}`)
           .then(r => r.json())
@@ -873,6 +934,7 @@ function initPWA() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  injectPatchStyles();
   setGreeting();
   initNavigation();
   initHealthTabs();
@@ -880,6 +942,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initRoutes();
   initPWA();
   initQuickActions();
+  ensureTransitExtras();
   renderNow();
   loadNotices();
 
