@@ -2,7 +2,7 @@
 // Strategy: stale-while-revalidate for the app's own files (instant start, updates itself on the next open),
 // offline fallback to index.html, API calls always go to the network.
 // Bump CACHE_NAME when you change the list below.
-const CACHE_NAME = 'kalamaria-info-v17';
+const CACHE_NAME = 'kalamaria-info-v18';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
