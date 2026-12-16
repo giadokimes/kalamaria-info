@@ -1,12 +1,12 @@
 /**
  * Καλαμαριά-info – Frontend
- * Version 1.13 – Circulation-only information banner (Thessaloniki-wide)
- * 1.12 base: POI chips, geocode bias, flight sentinel fix, data-age timestamps,
- *            ratio traffic, live bus positions, news stale banner.
- * 1.13: home banner = «Κίνηση & Μεταφορές — Θεσσαλονίκη».
- *       Sources: /api/traffic/board (road + transit, whole Thessaloniki) and
- *       notices.json entries whose category is traffic|transit ONLY.
- *       General news / general notices are NEVER shown in the banner.
+ * Version 1.14 – Full stop info (code + lines + toward) + dark contrast fixes
+ * 1.13 base: circulation-only banner (board + traffic/transit notices), POI chips,
+ *            flight sentinel fix, data-age timestamps, live bus positions.
+ * 1.14: stop cards render stop_code, in_kalamaria flag, live arrivals AND the full
+ *       static line list with direction (toward) from the GTFS registry;
+ *       up to 6 nearest stops; dark-theme contrast patch for the "Τώρα" card and
+ *       timestamp pills (no clipping); board rendering unchanged.
  */
 const API_BASE = 'https://kalamaria-api.sinoriakos.workers.dev';
 
@@ -79,9 +79,11 @@ function resolveDestination(q) {
 }
 
 function injectPatchStyles() {
-  if (document.getElementById('patch-styles-113')) return;
-  const s = document.createElement('style'); s.id = 'patch-styles-113';
+  if (document.getElementById('patch-styles-114')) return;
+  const s = document.createElement('style'); s.id = 'patch-styles-114';
   s.textContent = [
+    '.timestamp{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:right}',
+    '.card-title-row{flex-wrap:wrap}',
     '.timestamp.stale{color:#B91C1C;font-weight:600}',
     '.status-dot.red{background:#DC2626}',
     '.news-stale{background:#FEF3C7;border:1px solid #F59E0B;color:#92400E;border-radius:12px;padding:10px 12px;font-size:.8rem;margin:0 0 12px;line-height:1.4}',
@@ -90,8 +92,21 @@ function injectPatchStyles() {
     '.bus-dist{margin-left:auto;font-weight:700;color:var(--primary,#0F5B4F);font-size:.85rem;white-space:nowrap}',
     '.bus-veh{color:var(--text-muted,#6B7280);font-size:.75rem}',
     '.nearby-lines{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}',
+    /* Dark/light-safe contrast for the "Τώρα" card (it sits on a green gradient in both themes) */
+    '.now-card .timestamp{background:rgba(4,31,38,.62);border-color:rgba(255,255,255,.34);color:#EAF6F2}',
+    '.now-list li{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.26)}',
+    '.now-list .k{color:#D8F0E8}',
+    '.now-list .v{color:#F6FCFA}',
+    '.now-list .v.good{color:#9FF0C0}.now-list .v.medium{color:#FFD98A}.now-list .v.bad{color:#FFB0A3}',
+    /* Stop card: code badge + static lines with direction */
+    '.stop-code{font-family:var(--mono,monospace);font-size:.66rem;color:var(--t-muted,#5E7A80);background:var(--surface-2,#E8F1EE);border:1px solid var(--line,rgba(11,60,73,.14));padding:2px 7px;border-radius:999px;margin-left:6px}',
+    '.stop-out{font-size:.62rem;letter-spacing:.06em;text-transform:uppercase;color:var(--warn-text,#C77E12);margin-left:6px;font-weight:800}',
+    '.stop-lines{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}',
+    '.sl-chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface-2,#E8F1EE);border:1px solid var(--line,rgba(11,60,73,.14));border-radius:999px;padding:3px 9px 3px 3px;font-size:.7rem;color:var(--t-body,#33555C)}',
+    '.sl-chip b{display:inline-grid;place-items:center;min-width:26px;height:20px;padding:0 6px;border-radius:7px;background:var(--grad-brass,linear-gradient(135deg,#E8B54A,#C98A2B));color:#041F26;font-size:.7rem}',
+    '.sl-more{font-size:.68rem;color:var(--t-muted,#5E7A80);align-self:center}',
     '.board-card{border-left:4px solid var(--brass-500,#C98A2B)}',
-    '.board-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}',
+    '.board-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap}',
     '.board-head h3{margin:0;font-size:.95rem;font-weight:800;color:var(--t-strong,#10262B);display:flex;align-items:center;gap:8px}',
     '.board-sub{font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--t-muted,#5E7A80)}',
     '.board-item{display:flex;gap:10px;align-items:flex-start;padding:10px 2px;border-bottom:1px solid var(--line,rgba(11,60,73,.14))}',
@@ -308,6 +323,9 @@ async function loadOasthNearby(lat, lng) {
     setStamp('nearby-updated', data.updatedAt || new Date().toISOString(), { fetch: !data.updatedAt });
   } catch (e) { container.innerHTML = '<div class="empty-state">Σφάλμα φόρτωσης θέσεων.</div>'; }
 }
+function shortToward(t) {
+  return String(t || '').replace(/^Τ\.Σ\.\s*/, 'ΤΣ ').replace(/^ΣΤΑΘΜΟΣ\s*/, 'ΣΤ. ').slice(0, 26);
+}
 async function loadOasthLive() {
   const container = $('#oasth-live-content'); if (!container) return;
   container.innerHTML = '<p class="loading-text">Φόρτωση αφίξεων...</p>';
@@ -320,7 +338,19 @@ async function loadOasthLive() {
       const arrivalsHtml = (stop.arrivals && stop.arrivals.length)
         ? stop.arrivals.map(a => `<div class="arrival-chip"><span class="line-badge">${esc(a.line || '?')}</span><span>${Number(a.minutes)}′</span></div>`).join('')
         : '<span class="list-item-sub">Καμία άφιξη σε λίγο</span>';
-      html += `<div class="stop-card"><div class="stop-header"><span class="stop-name">${esc(stop.stopName)}</span><span class="stop-dist">${Number(stop.distance)} μ</span></div><div class="arrivals-row">${arrivalsHtml}</div></div>`;
+      const lines = Array.isArray(stop.lines) ? stop.lines : [];
+      const shown = lines.slice(0, 6);
+      const linesHtml = shown.length
+        ? '<div class="stop-lines">' + shown.map(sl => `<span class="sl-chip"><b>${esc(sl.line)}</b>${esc(shortToward(sl.toward))}</span>`).join('') +
+          (lines.length > shown.length ? `<span class="sl-more">+${lines.length - shown.length}</span>` : '') + '</div>'
+        : '';
+      const codeBadge = stop.stop_code ? `<span class="stop-code">#${esc(stop.stop_code)}</span>` : '';
+      const outBadge = stop.in_kalamaria === false ? '<span class="stop-out">εκτός Δήμου</span>' : '';
+      html += `<div class="stop-card">
+        <div class="stop-header"><span class="stop-name">${esc(stop.stopName)}${codeBadge}${outBadge}</span><span class="stop-dist">${Number(stop.distance)} μ</span></div>
+        <div class="arrivals-row">${arrivalsHtml}</div>
+        ${linesHtml}
+      </div>`;
     });
     container.innerHTML = html;
     setStamp('oasth-updated', data.updatedAt || new Date().toISOString(), { fetch: !data.updatedAt });
@@ -529,8 +559,6 @@ function renderMetroView() {
   const infoEl = $('#metro-info'); if (infoEl) infoEl.innerHTML = `<p>Συχνότητα (ενδεικτικά): περίπου κάθε ${esc(M.HEADWAY_MAIN)} λεπτά στο κεντρικό τμήμα και κάθε ${esc(M.HEADWAY_KALAMARIA)} λεπτά προς την Καλαμαριά.</p><p>Διάρκεια διαδρομής (ενδεικτικά): Μίκρα μέχρι Νέο Σιδηροδρομικό Σταθμό 24 έως 26 λεπτά, Καλαμαριά μέχρι το κέντρο κάτω από 20 λεπτά.</p><p>Ο κλάδος της Καλαμαριάς συνδέεται με τη βασική γραμμή στον σταθμό 25ης Μαρτίου.</p><p><a class="inline-link" href="${esc(M.OFFICIAL_URL)}" target="_blank" rel="noopener">Επίσημη ενημέρωση και ανακοινώσεις Μετρό Θεσσαλονίκης</a></p>`;
 }
 
-// ===================== BANNER: Κίνηση & Μεταφορές (Θεσσαλονίκη) =====================
-// ΜΟΝΟ κυκλοφοριακά / ΜΜΜ. Γενικά νέα και γενικές ανακοινώσεις αποκλείονται.
 const ICO_ROAD = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 17h14M6 17l1.5-5h9L18 17M8 12l1-3h6l1 3"/><circle cx="8" cy="19" r="1.4"/><circle cx="16" cy="19" r="1.4"/></svg>';
 const ICO_TRANSIT = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l2-4M15 21l-2-4"/><circle cx="9" cy="14" r=".8"/><circle cx="15" cy="14" r=".8"/></svg>';
 const ICO_OK = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>';
