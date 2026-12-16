@@ -1,21 +1,19 @@
 /**
  * Καλαμαριά-info — Frontend
- * Version 1.17
+ * Version 1.18
  *
  * ΑΜΕΤΑΒΛΗΤΑ (κόκκινη γραμμή):
- *  - Δεν αλλάζει κανένα endpoint, παράμετρο, secret ή ροή που φέρνει live δεδομένα.
- *  - Οι αφίξεις ΟΑΣΘ έρχονται από /api/oasth/live με τους εσωτερικούς κωδικούς του worker.
- *  - Το lines-modal.js μένει ανεξάρτητο: τα .line-badge / .sl-chip παραμένουν clickable.
+ *  - Κανένα endpoint, παράμετρος, secret ή ροή live δεδομένων δεν αλλάζει.
+ *  - Οι αφίξεις έρχονται από /api/oasth/live με τους εσωτερικούς κωδικούς του worker.
+ *  - Το lines-modal.js μένει ανεξάρτητο· τα .line-badge / .sl-chip παραμένουν clickable.
  *
- * Τι κάνει αυτή η έκδοση:
- *  - Ξεχωρίζει «ζωντανές αφίξεις» / «καμία άφιξη» / «αποτυχία λήψης» με retry ανά στάση.
- *  - Δείχνει πάντα κατεύθυνση στάσης (Δυτικά / Ανατολικά / και οι δύο) και απέναντι στάση.
- *  - Προορισμός άφιξης από το μοτίβο που ταιριάζει στην κατεύθυνση της στάσης.
- *  - Στατικό ωράριο «κατά πρόγραμμα» ΜΟΝΟ όταν δεν υπάρχουν ζωντανές αφίξεις, με σαφή ένδειξη.
- *  - Banner μόνο με συμβάντα κυκλοφορίας / ΜΜΜ για όλη τη Θεσσαλονίκη.
- *  - Κίνηση: επίπεδο από ratio, μ.ο. αστικών οδών, ένδειξη παλαιότητας από updatedAt.
- *  - Πτήσεις: χρώμα ανά κατάσταση + λεζάντα, χωρίς το ψεύτικο «Τώρα».
- *  - Νέα Δήμου: όταν δεν ανανεώνονται, ειλικρινής ένδειξη + επίσημος σύνδεσμος.
+ * Τι διορθώνει αυτή η έκδοση:
+ *  - Κατεύθυνση ΑΝΑ ΓΡΑΜΜΗ αντί για ένα ασαφές «και οι δύο» στη στάση.
+ *    Οι κυκλικές γραμμές δεν βγάζουν ψεύτικο προορισμό· σημειώνονται «κυκλική».
+ *  - Το στατικό ωράριο καλύπτει όλες τις γραμμές της στάσης, με αντιστοίχιση
+ *    παλιών κωδικών (6 -> 06A/06B, 7 -> 07T) και ρητή ένδειξη όταν λείπει.
+ *  - «Δεν αναφέρονται οχήματα» αντί για τον ισχυρισμό «δεν υπάρχει δρομολόγιο».
+ *  - Σωστή στοίχιση/αναγνωσιμότητα των ωραρίων, χρόνοι ως pills.
  */
 
 const API_BASE = 'https://kalamaria-api.sinoriakos.workers.dev';
@@ -50,11 +48,10 @@ function $(s) { return document.querySelector(s); }
 function $$(s) { return document.querySelectorAll(s); }
 
 function athensParts() {
-  const now = new Date();
   const p = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Athens', weekday: 'short', year: 'numeric', month: '2-digit',
     day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
-  }).formatToParts(now);
+  }).formatToParts(new Date());
   const g = t => (p.find(x => x.type === t) || {}).value;
   const days = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
   const hour = parseInt(g('hour'), 10) % 24;
@@ -76,7 +73,6 @@ function shiftYmd(ymd, deltaDays) {
 function weekdayOfYmd(ymd) {
   return new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8))).getUTCDay();
 }
-
 function formatTime(d) {
   if (!d) return '—';
   try { return new Date(d).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' }); }
@@ -130,12 +126,12 @@ let deferredPrompt = null;
 let workLocation = null;
 try { workLocation = JSON.parse(localStorage.getItem('workLocation')) || null; } catch (e) { workLocation = null; }
 
-/* ------------------------------------------------------- design layer */
+/* --------------------------------------------------------- design layer */
 
 function injectAppStyles() {
-  if (document.getElementById('app-styles-117')) return;
+  if (document.getElementById('app-styles-118')) return;
   const s = document.createElement('style');
-  s.id = 'app-styles-117';
+  s.id = 'app-styles-118';
   s.textContent = `
 :root{
   --ka-sea:#0F5B4F; --ka-sea-deep:#062A33; --ka-brass:#C98A2B; --ka-brass-lt:#E8B54A;
@@ -167,18 +163,26 @@ function injectAppStyles() {
 .stop-chip .dir{font-size:.62rem;opacity:.88;font-weight:600}
 .stop-chip .warn{width:7px;height:7px;border-radius:50%;background:var(--ka-warn);display:inline-block}
 
-.stop-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.stop-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
 .stop-head .nm{font-size:1.05rem;font-weight:800;color:var(--ka-ink);line-height:1.25}
 .stop-head .ds{font-family:var(--mono,monospace);font-size:.74rem;color:var(--ka-aegean);
   background:var(--aegean-100,#DCEBF7);padding:3px 9px;border-radius:999px;white-space:nowrap}
-
-.dir-badge{display:inline-flex;align-items:center;gap:6px;font-size:.7rem;font-weight:800;
-  letter-spacing:.03em;padding:4px 11px;border-radius:999px;margin:2px 0 10px}
-.dir-badge.W{background:var(--info-100,#DCEBF7);color:var(--ka-aegean)}
-.dir-badge.E{background:var(--ok-100,#DCF2E6);color:var(--ka-ok)}
-.dir-badge.B{background:var(--warn-100,#FBEED3);color:var(--ka-warn)}
 .opp-hint{font-size:.72rem;color:var(--ka-mut);margin:0 0 10px;line-height:1.45}
 .opp-hint b{color:var(--ka-body)}
+
+.dir-groups{display:grid;gap:7px;margin:0 0 12px}
+.dir-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;border-radius:12px;
+  border:1px solid var(--ka-line);background:var(--ka-surf2)}
+.dir-group.W{border-left:3px solid var(--ka-aegean)}
+.dir-group.E{border-left:3px solid var(--ka-ok)}
+.dir-group.C{border-left:3px solid var(--ka-brass)}
+.dir-group.U{border-left:3px solid var(--ka-mut)}
+.dg-label{font-size:.66rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.dir-group.W .dg-label{color:var(--ka-aegean)}
+.dir-group.E .dg-label{color:var(--ka-ok)}
+.dir-group.C .dg-label{color:var(--ka-warn)}
+.dir-group.U .dg-label{color:var(--ka-mut)}
+.dg-lines{display:flex;flex-wrap:wrap;gap:5px}
 
 .arr-live-tag{display:inline-flex;align-items:center;gap:6px;font-size:.62rem;font-weight:800;
   letter-spacing:.09em;color:var(--ka-ok);margin:0 0 6px}
@@ -194,33 +198,44 @@ function injectAppStyles() {
 .cmp{font-size:.6rem;font-weight:800;padding:2px 7px;border-radius:999px;white-space:nowrap}
 .cmp.W{background:var(--info-100,#DCEBF7);color:var(--ka-aegean)}
 .cmp.E{background:var(--ok-100,#DCF2E6);color:var(--ka-ok)}
+.cmp.C{background:var(--warn-100,#FBEED3);color:var(--ka-warn)}
 
 .arr-state{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:12px;
   font-size:.82rem;line-height:1.5;margin:4px 0 10px}
 .arr-state b{display:block;margin-bottom:3px}
 .arr-state.err{background:var(--danger-100,#FBE3DF);border:1px solid var(--ka-bad);color:#8f2b20}
 .arr-state.none{background:var(--ka-surf2);border:1px solid var(--ka-line);color:var(--ka-body)}
-.arr-state small{opacity:.8}
+.arr-state small{opacity:.85}
 .arr-retry{margin-top:9px;min-height:36px;padding:6px 15px;border-radius:999px;border:1px solid currentColor;
   background:transparent;color:inherit;font-weight:800;font-size:.76rem;cursor:pointer}
 .arr-retry:active{transform:scale(.96)}
 
-.stop-lines{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.sl-chip{display:inline-flex;align-items:center;gap:6px;background:var(--ka-surf2);
+.sl-chip{display:inline-flex;align-items:center;gap:6px;background:var(--ka-surf);
   border:1px solid var(--ka-line);border-radius:999px;padding:3px 10px 3px 3px;
   font-size:.7rem;color:var(--ka-body);cursor:pointer}
 .sl-chip:hover{border-color:var(--ka-brass)}
 .sl-chip b{display:inline-grid;place-items:center;min-width:26px;height:20px;padding:0 6px;
   border-radius:7px;background:linear-gradient(135deg,var(--ka-brass-lt),var(--ka-brass));
   color:#041F26;font-size:.7rem}
-.line-badge{cursor:pointer}
+.line-badge{display:inline-grid;place-items:center;min-width:30px;height:26px;padding:0 8px;
+  border-radius:9px;background:linear-gradient(135deg,var(--ka-brass-lt),var(--ka-brass));
+  color:#041F26;font-weight:800;font-size:.78rem;cursor:pointer}
 
-.sched-box{margin-top:10px;border:1px dashed var(--ka-line2);border-radius:12px;padding:10px 12px;background:var(--ka-surf2)}
-.sched-tag{display:inline-block;font-size:.6rem;font-weight:800;letter-spacing:.08em;
-  color:var(--ka-warn);background:var(--warn-100,#FBEED3);border-radius:999px;padding:3px 9px;margin-bottom:8px}
-.sched-row{display:flex;align-items:center;gap:8px;font-size:.76rem;color:var(--ka-body);padding:4px 0}
-.sched-row .t{margin-left:auto;font-weight:800;color:var(--ka-ink);font-variant-numeric:tabular-nums}
-.sched-note{font-size:.66rem;color:var(--ka-mut);margin:8px 0 0;line-height:1.45}
+.sched-box{margin-top:12px;border:1px solid var(--ka-line2);border-radius:14px;overflow:hidden;background:var(--ka-surf)}
+.sched-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  padding:9px 12px;background:var(--warn-100,#FBEED3);border-bottom:1px solid var(--ka-line)}
+.sched-tag{font-size:.6rem;font-weight:800;letter-spacing:.09em;color:var(--ka-warn)}
+.sched-head small{font-size:.64rem;color:var(--ka-warn);opacity:.9}
+.sched-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--ka-line)}
+.sched-row:last-of-type{border-bottom:0}
+.sched-dest{font-size:.72rem;color:var(--ka-body);min-width:0;flex:1;line-height:1.35}
+.sched-times{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.tp{font-size:.74rem;font-weight:800;font-variant-numeric:tabular-nums;padding:3px 9px;border-radius:999px;
+  background:var(--ka-surf2);color:var(--ka-ink);border:1px solid var(--ka-line);white-space:nowrap}
+.tp.soon{background:var(--ok-100,#DCF2E6);color:var(--ka-ok);border-color:transparent}
+.sched-none{font-size:.7rem;color:var(--ka-mut);font-style:italic}
+.sched-note{font-size:.66rem;color:var(--ka-mut);margin:0;padding:9px 12px;line-height:1.5;background:var(--ka-surf2)}
+.sched-note a{color:var(--ka-body);font-weight:700}
 
 .fl-legend{display:flex;flex-wrap:wrap;gap:8px 12px;margin:0 0 10px;font-size:.66rem;color:var(--ka-mut)}
 .fl-legend span{display:inline-flex;align-items:center;gap:5px}
@@ -297,12 +312,25 @@ function resolveDestination(q) {
   return null;
 }
 
-/* --------------------------------------------------------- directions */
+/* -------------------------------------------- lines, directions, aliases */
 
 const EAST_TERMS = ['ΧΑΛΚΙΔΙΚΗΣ', 'ΙΚΕΑ', 'ΑΕΡΟΔΡΟΜΙΟ', 'ΓΕΡΜΑΝΙΚΗ', 'ΚΡΗΝΗΣ', 'ΚΑΛΑΜΑΡΙΑ',
   'ΦΟΙΝΙΚΑΣ', 'ΜΟΥΣΧΟΥΝΤΗ', 'ΔΙΚΑΣΤΩΝ', 'ΚΗΦΙΣΙΑ'];
 const WEST_TERMS = ['ΒΕΝΙΖΕΛΟΥ', 'ΠΛΑΤΕΙΑ ΕΛΕΥΘΕΡΙΑΣ', 'ΜΑΚΕΔΟΝΙΑ', 'Κ.Τ.Ε.Λ', 'Ν.Σ.ΣΤΑΘΜΟΣ',
-  'ΝΕΟΣ ΣΙΔΗΡΟΔΡΟΜΙΚΟΣ', 'ΣΙΝΤΡΙΒΑΝΙ', 'ΠΑΝΕΠΙΣΤΗΜΙΟ', 'ΔΙΚΑΣΤΗΡΙΑ', 'ΑΓ. ΙΩΑΝΝΗΣ', 'ΑΓΓΕΛΑΚΗ'];
+  'ΝΕΟΣ ΣΙΔΗΡΟΔΡΟΜΙΚΟΣ', 'ΣΙΝΤΡΙΒΑΝΙ', 'ΠΑΝΕΠΙΣΤΗΜΙΟ', 'ΔΙΚΑΣΤΗΡΙΑ', 'ΑΓ. ΙΩΑΝΝΗΣ'];
+
+// Παλιοί κωδικοί ΟΑΣΘ -> υποψήφιοι κωδικοί ΟΣΕΘ (μετά την Απόφ. 47/2026).
+const LINE_ALIASES = {
+  '6': ['6A', '6B'],
+  '7': ['7T'],
+  '4': ['4A', '4B', '4E', '4M'],
+  '5': ['5', '5A', '5B'],
+  '33': ['33', '33A', '33B'],
+  '39': ['39', '39A', '39B', '39Σ'],
+  '1N': ['1N', '01N'],
+  '1X': ['1X', '01X'],
+  '2K': ['2K'], '3K': ['3K'], '45Y': ['45Y']
+};
 
 function compassOf(toward) {
   const t = normGr(toward);
@@ -311,38 +339,83 @@ function compassOf(toward) {
   if (WEST_TERMS.some(k => t.includes(normGr(k)))) return 'W';
   return '?';
 }
-function dirLabel(c) {
-  if (c === 'E') return 'Ανατολικά · ΙΚΕΑ / Αεροδρόμιο';
-  if (c === 'W') return 'Δυτικά · Κέντρο';
-  if (c === 'B') return 'Και οι δύο κατευθύνσεις';
-  return 'Κατεύθυνση μη διαθέσιμη';
-}
 function dirShort(c) {
   if (c === 'E') return '→ Ανατολικά';
   if (c === 'W') return '→ Κέντρο';
+  if (c === 'C') return '↻ κυκλική';
   if (c === 'B') return '↔ και οι δύο';
   return '—';
 }
-function stopDirection(stop) {
-  const cs = (stop.lines || []).map(l => compassOf(l.toward)).filter(c => c !== '?');
-  if (!cs.length) return '?';
-  const e = cs.filter(c => c === 'E').length;
-  const w = cs.filter(c => c === 'W').length;
-  if (e === w) return 'B';
-  return e > w ? 'E' : 'W';
-}
-function pickToward(stop, lineCode) {
-  const cands = (stop.lines || []).filter(l => l.line === lineCode);
-  if (!cands.length) return null;
-  const sd = stopDirection(stop);
-  if (sd === 'E' || sd === 'W') {
-    const match = cands.find(l => compassOf(l.toward) === sd);
-    if (match) return match.toward;
-  }
-  return cands[0].toward;
+function dirGroupLabel(c) {
+  if (c === 'E') return 'Προς Ανατολικά · ΙΚΕΑ / Αεροδρόμιο';
+  if (c === 'W') return 'Προς Κέντρο';
+  if (c === 'C') return 'Κυκλικές διαδρομές';
+  return 'Χωρίς καταγεγραμμένη κατεύθυνση';
 }
 function shortToward(t) {
-  return String(t || '').replace(/^Τ\.Σ\.\s*/, 'ΤΣ ').replace(/^ΣΤΑΘΜΟΣ\s*/, 'ΣΤ. ').slice(0, 28);
+  return String(t || '').replace(/^Τ\.Σ\.\s*/, 'ΤΣ ').replace(/^ΣΤΑΘΜΟΣ\s*/, 'ΣΤ. ').slice(0, 30);
+}
+
+/** Ομαδοποιεί τις γραμμές μιας στάσης ανά πραγματική κατεύθυνση. */
+function linesByDirection(stop) {
+  const map = new Map();
+  (stop.lines || []).forEach(l => {
+    if (!l || !l.line) return;
+    const cur = map.get(l.line) || { line: l.line, dirs: new Set(), toward: null, circular: false };
+    if (l.circular) {
+      cur.circular = true;
+    } else {
+      const c = compassOf(l.toward);
+      if (c !== '?') {
+        cur.dirs.add(c);
+        if (!cur.toward) cur.toward = l.toward;
+      } else if (!cur.toward && l.toward) {
+        cur.toward = l.toward;
+      }
+    }
+    map.set(l.line, cur);
+  });
+
+  const groups = { W: [], E: [], C: [], U: [] };
+  map.forEach(info => {
+    if (info.dirs.size === 1) {
+      const d = [...info.dirs][0];
+      groups[d].push(info);
+    } else if (info.dirs.size > 1) {
+      // Η ίδια γραμμή εξυπηρετεί και τις δύο ροές από αυτό το σημείο.
+      groups.W.push(Object.assign({}, info, { forced: 'W' }));
+      groups.E.push(Object.assign({}, info, { forced: 'E' }));
+    } else if (info.circular) {
+      groups.C.push(info);
+    } else {
+      groups.U.push(info);
+    }
+  });
+  return groups;
+}
+
+function stopDirection(stop) {
+  const g = linesByDirection(stop);
+  const hasW = g.W.length > 0, hasE = g.E.length > 0;
+  if (hasW && hasE) return 'B';
+  if (hasW) return 'W';
+  if (hasE) return 'E';
+  if (g.C.length) return 'C';
+  return '?';
+}
+
+function pickToward(stop, lineCode) {
+  const cands = (stop.lines || []).filter(l => l.line === lineCode && !l.circular);
+  if (!cands.length) {
+    const any = (stop.lines || []).find(l => l.line === lineCode);
+    return any ? any.toward : null;
+  }
+  const sd = stopDirection(stop);
+  if (sd === 'E' || sd === 'W') {
+    const m = cands.find(l => compassOf(l.toward) === sd);
+    if (m) return m.toward;
+  }
+  return cands[0].toward;
 }
 
 /* ------------------------------------- static GTFS timetable (fallback) */
@@ -375,75 +448,98 @@ function gtfsSeconds(t) {
   if (!m) return null;
   return (+m[1]) * 3600 + (+m[2]) * 60 + (m[3] ? +m[3] : 0);
 }
-async function nextDepartures(stopCode, lineKeys) {
-  if (!stopCode || !lineKeys || !lineKeys.length) return [];
+
+/** Επόμενες αναχωρήσεις ανά γραμμή για τη συγκεκριμένη στάση. */
+async function scheduleForStop(stop) {
+  const lines = [...new Set((stop.lines || []).map(l => l.line).filter(Boolean))];
+  if (!stop.stop_code || !lines.length) return [];
   const [idx, cal] = await Promise.all([
     loadStaticJson('timetable_index.json'),
     loadStaticJson('service_calendar.json')
   ]);
   if (!idx || !cal || !Array.isArray(idx.lines)) return [];
 
-  const wanted = idx.lines.filter(l => lineKeys.includes(l.match_key));
-  if (!wanted.length) return [];
-
   const a = athensParts();
   const nowSec = a.minutes * 60;
   const today = a.ymd;
   const yesterday = shiftYmd(today, -1);
-  const out = [];
+  const rows = [];
 
-  for (const meta of wanted.slice(0, 6)) {
-    const file = String(meta.file || '').replace(/^data\//, '');
-    const data = await loadStaticJson(file);
-    if (!data || !Array.isArray(data.entries)) continue;
-    const entries = data.entries.filter(e => String(e.stop_code) === String(stopCode));
+  for (const line of lines.slice(0, 8)) {
+    const candidates = [line].concat(LINE_ALIASES[line] || []);
+    const metas = idx.lines.filter(m => candidates.includes(m.match_key));
     const times = [];
-    for (const e of entries) {
-      for (const sid of Object.keys(e.by_service || {})) {
-        for (const t of e.by_service[sid]) {
-          const sec = gtfsSeconds(t);
-          if (sec == null) continue;
-          if (sec >= 86400) {
-            if (serviceActive(cal, sid, yesterday)) {
-              const rel = sec - 86400 - nowSec;
-              if (rel >= -60 && rel <= 6 * 3600) times.push({ rel, label: t });
-            }
-            if (serviceActive(cal, sid, today)) {
+    let display = line;
+    let dest = null;
+
+    for (const meta of metas) {
+      const file = String(meta.file || '').replace(/^data\//, '');
+      const data = await loadStaticJson(file);
+      if (!data || !Array.isArray(data.entries)) continue;
+      const entries = data.entries.filter(e => String(e.stop_code) === String(stop.stop_code));
+      if (!entries.length) continue;
+      if (!dest) {
+        const t = pickToward(stop, line);
+        dest = t || null;
+      }
+      display = meta.display || display;
+      for (const e of entries) {
+        for (const sid of Object.keys(e.by_service || {})) {
+          for (const t of e.by_service[sid]) {
+            const sec = gtfsSeconds(t);
+            if (sec == null) continue;
+            if (sec >= 86400) {
+              if (serviceActive(cal, sid, yesterday)) {
+                const rel = sec - 86400 - nowSec;
+                if (rel >= -60 && rel <= 6 * 3600) times.push(rel);
+              }
+              if (serviceActive(cal, sid, today)) {
+                const rel = sec - nowSec;
+                if (rel >= -60 && rel <= 6 * 3600) times.push(rel);
+              }
+            } else if (serviceActive(cal, sid, today)) {
               const rel = sec - nowSec;
-              if (rel >= -60 && rel <= 6 * 3600) times.push({ rel, label: t });
+              if (rel >= -60 && rel <= 6 * 3600) times.push(rel);
             }
-          } else if (serviceActive(cal, sid, today)) {
-            const rel = sec - nowSec;
-            if (rel >= -60 && rel <= 6 * 3600) times.push({ rel, label: t });
           }
         }
       }
     }
-    times.sort((x, y) => x.rel - y.rel);
+
+    times.sort((x, y) => x - y);
     const uniq = [];
     const seen = new Set();
     for (const t of times) {
-      const k = Math.round(t.rel / 60);
+      const k = Math.round(t / 60);
       if (seen.has(k)) continue;
       seen.add(k);
       uniq.push(t);
       if (uniq.length === 3) break;
     }
-    if (uniq.length) out.push({ line: meta.display || meta.match_key, times: uniq });
+    rows.push({ line, display, dest, times: uniq, found: metas.length > 0 });
   }
-  return out;
+  return rows;
 }
-function renderSchedBlock(rows) {
+
+function renderSchedule(rows) {
   if (!rows || !rows.length) return '';
-  const body = rows.map(r =>
-    '<div class="sched-row"><span class="line-badge">' + esc(r.line) + '</span>' +
-    '<span>επόμενα κατά πρόγραμμα</span><span class="t">' +
-    r.times.map(t => (t.rel <= 60 ? 'τώρα' : Math.round(t.rel / 60) + '′')).join(' · ') +
-    '</span></div>'
-  ).join('');
-  return '<div class="sched-box"><span class="sched-tag">ΚΑΤΑ ΠΡΟΓΡΑΜΜΑ · ΟΧΙ ΖΩΝΤΑΝΑ</span>' +
-    body + '<p class="sched-note">Στατικό ωράριο από το επίσημο GTFS του ΟΣΕΘ. ' +
-    'Δεν αντικαθιστά τις ζωντανές αφίξεις. <a href="' + OSETH_URL + '" target="_blank" rel="noopener">Επίσημη ενημέρωση</a>.</p></div>';
+  const body = rows.map(r => {
+    const times = r.times.length
+      ? '<div class="sched-times">' + r.times.map(t =>
+          '<span class="tp' + (t <= 120 ? ' soon' : '') + '">' +
+          (t <= 60 ? 'τώρα' : Math.round(t / 60) + '′') + '</span>').join('') + '</div>'
+      : '<span class="sched-none">' + (r.found ? 'κανένα δρομολόγιο τις επόμενες ώρες' : 'χωρίς διαθέσιμο ωράριο') + '</span>';
+    const dest = r.dest ? esc(shortToward(r.dest)) : 'προορισμός άγνωστος';
+    return '<div class="sched-row"><span class="line-badge">' + esc(r.display) + '</span>' +
+      '<span class="sched-dest">' + dest + '</span>' + times + '</div>';
+  }).join('');
+
+  return '<div class="sched-box">' +
+    '<div class="sched-head"><span class="sched-tag">ΚΑΤΑ ΠΡΟΓΡΑΜΜΑ · ΟΧΙ ΖΩΝΤΑΝΑ</span>' +
+    '<small>επόμενες αναχωρήσεις</small></div>' + body +
+    '<p class="sched-note">Στατικό ωράριο από το επίσημο GTFS του ΟΣΕΘ, για τη σημερινή ημέρα. ' +
+    'Δεν αντικαθιστά τις ζωντανές αφίξεις. <a href="' + OSETH_URL + '" target="_blank" rel="noopener">Επίσημη ενημέρωση</a>.</p>' +
+    '</div>';
 }
 
 /* ------------------------------------------------------------ weather */
@@ -613,6 +709,10 @@ function bindBusRetry(container) {
     b.addEventListener('click', () => loadOasthLive());
   });
 }
+function lineChip(info) {
+  const label = info.toward ? shortToward(info.toward) : '';
+  return '<span class="sl-chip"><b>' + esc(info.line) + '</b>' + esc(label) + '</span>';
+}
 
 function renderBusCard() {
   const data = window.__oasth;
@@ -630,13 +730,14 @@ function renderBusCard() {
   const sel = Math.min(Math.max(window.__busSel || 0, 0), stops.length - 1);
   const stop = stops[sel];
   const dir = stopDirection(stop);
+  const groups = linesByDirection(stop);
 
   let opp = null;
   if (dir === 'E' || dir === 'W') {
     opp = stops.find((s, i) => {
       if (i === sel) return false;
       const sd = stopDirection(s);
-      if (sd === '?' || sd === 'B' || sd === dir) return false;
+      if (sd === '?' || sd === 'B' || sd === 'C' || sd === dir) return false;
       return getDistance(stop.lat, stop.lng, s.lat, s.lng) < 0.15;
     });
   }
@@ -648,6 +749,16 @@ function renderBusCard() {
       '<span class="dir">' + esc(dirShort(stopDirection(s))) + ' · ' + Math.round(s.distance) + 'μ</span></button>';
   }).join('');
 
+  const order = ['W', 'E', 'C', 'U'];
+  const activeGroups = order.filter(k => groups[k].length);
+  let dirHtml = '';
+  if (activeGroups.length) {
+    dirHtml = '<div class="dir-groups">' + activeGroups.map(k =>
+      '<div class="dir-group ' + k + '"><span class="dg-label">' + esc(dirGroupLabel(k)) + '</span>' +
+      '<span class="dg-lines">' + groups[k].map(lineChip).join('') + '</span></div>'
+    ).join('') + '</div>';
+  }
+
   const status = stop.arrivals_status || ((stop.arrivals || []).length ? 'live' : 'empty');
   let body = '';
 
@@ -656,8 +767,9 @@ function renderBusCard() {
       'Η υπηρεσία ΟΑΣΘ δεν απάντησε σωστά. Αυτό δεν σημαίνει ότι δεν υπάρχουν λεωφορεία.',
       stop.arrivals_note || '');
   } else if (status === 'empty') {
-    body = '<div class="arr-state none"><div><b>Καμία άφιξη τις επόμενες ώρες</b>' +
-      'Ο ΟΑΣΘ απάντησε κανονικά· δεν υπάρχει προγραμματισμένο όχημα τώρα σε αυτή τη στάση.</div></div>';
+    body = '<div class="arr-state none"><div><b>Δεν αναφέρονται οχήματα τώρα</b>' +
+      'Ο ΟΑΣΘ απάντησε κανονικά, αλλά δεν δηλώνει όχημα σε προσέγγιση. ' +
+      'Δες παρακάτω τις αναχωρήσεις κατά πρόγραμμα.</div></div>';
   } else {
     const arr = (stop.arrivals || []).slice().sort((a, b) => a.minutes - b.minutes);
     body = '<div class="arr-live-tag"><i></i>ΖΩΝΤΑΝΕΣ ΑΦΙΞΕΙΣ</div>' + arr.map(a => {
@@ -670,33 +782,24 @@ function renderBusCard() {
     }).join('');
   }
 
-  const lines = (stop.lines || []).slice(0, 8);
-  const linesHtml = lines.length
-    ? '<div class="stop-lines">' + lines.map(sl =>
-      '<span class="sl-chip"><b>' + esc(sl.line) + '</b>' + esc(shortToward(sl.toward)) + '</span>'
-    ).join('') + '</div>'
-    : '';
-
   c.innerHTML =
     '<div class="stop-chips">' + chips + '</div>' +
     '<div class="stop-head"><span class="nm">' + esc(stop.stopName) + '</span>' +
     '<span class="ds">' + Math.round(stop.distance) + ' μ μακριά</span></div>' +
-    (dir !== '?' ? '<span class="dir-badge ' + dir + '">' + esc(dirLabel(dir)) + '</span>' : '') +
     (opp ? '<p class="opp-hint">Απέναντι στάση, αντίθετη κατεύθυνση: <b>' + esc(opp.stopName) + '</b></p>' : '') +
-    body + '<div id="bus-sched"></div>' + linesHtml;
+    dirHtml + body + '<div id="bus-sched"></div>';
 
   c.querySelectorAll('.stop-chip').forEach(b => {
     b.addEventListener('click', () => { window.__busSel = +b.dataset.stop; renderBusCard(); });
   });
   bindBusRetry(c);
 
-  if (status !== 'live') {
-    const keys = [...new Set((stop.lines || []).map(l => l.line).filter(Boolean))];
-    nextDepartures(stop.stop_code, keys).then(rows => {
-      const box = document.getElementById('bus-sched');
-      if (box && rows && rows.length) box.innerHTML = renderSchedBlock(rows);
-    }).catch(() => {});
-  }
+  const token = (window.__schedToken = (window.__schedToken || 0) + 1);
+  scheduleForStop(stop).then(rows => {
+    if (token !== window.__schedToken) return;
+    const box = document.getElementById('bus-sched');
+    if (box && rows && rows.length) box.innerHTML = renderSchedule(rows);
+  }).catch(() => {});
 }
 
 async function loadOasthLive() {
