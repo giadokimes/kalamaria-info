@@ -1,25 +1,23 @@
 /**
- * Καλαμαριά-info — Frontend
- * Version 1.18
+ * Καλαμαριά-info — Frontend v2.1
  *
- * ΑΜΕΤΑΒΛΗΤΑ (κόκκινη γραμμή):
- *  - Κανένα endpoint, παράμετρος, secret ή ροή live δεδομένων δεν αλλάζει.
- *  - Οι αφίξεις έρχονται από /api/oasth/live με τους εσωτερικούς κωδικούς του worker.
- *  - Το lines-modal.js μένει ανεξάρτητο· τα .line-badge / .sl-chip παραμένουν clickable.
+ * Ταυτότητα Δήμου: κύριο #A10009, βαθύ #6E0006, χρυσό #C08A1C.
+ * Λογότυπα: logo-kalamaria.png (κεφαλίδα/favicon), logo-kalamaria-512.png (splash/ταυτότητα).
+ * Σεισμοί: καταργήθηκαν παντού.
+ * Έντονη ειδοποίηση μόνο για σοβαρό συμβάν (Πολιτική Προστασία / 112 / απαγόρευση).
+ * Κουκίδα: μετρά ακριβώς όσα δείχνει το modal.
+ * Ιερά Μητρόπολη: διάκριση πυλώνα ανά κατεύθυνση (Χηλής / Κερασούντος).
  *
- * Τι διορθώνει αυτή η έκδοση:
- *  - Κατεύθυνση ΑΝΑ ΓΡΑΜΜΗ αντί για ένα ασαφές «και οι δύο» στη στάση.
- *    Οι κυκλικές γραμμές δεν βγάζουν ψεύτικο προορισμό· σημειώνονται «κυκλική».
- *  - Το στατικό ωράριο καλύπτει όλες τις γραμμές της στάσης, με αντιστοίχιση
- *    παλιών κωδικών (6 -> 06A/06B, 7 -> 07T) και ρητή ένδειξη όταν λείπει.
- *  - «Δεν αναφέρονται οχήματα» αντί για τον ισχυρισμό «δεν υπάρχει δρομολόγιο».
- *  - Σωστή στοίχιση/αναγνωσιμότητα των ωραρίων, χρόνοι ως pills.
+ * ΑΜΕΤΑΒΛΗΤΑ: κανένα endpoint ή παράμετρος live δεν αλλάζει.
+ * Το lines-modal.js μένει ανεξάρτητο (.line-badge / .sl-chip παραμένουν clickable).
  */
 
 const API_BASE = 'https://kalamaria-api.sinoriakos.workers.dev';
-const DATA_BASE = 'data/';
+const LOGO_SMALL = 'logo-kalamaria.png';
+const LOGO_LARGE = 'logo-kalamaria-512.png';
 const OSETH_URL = 'https://oseth.com.gr/';
 const KALAMARIA_URL = 'https://kalamaria.gr';
+const APP_VERSION = '2.1';
 
 /* ------------------------------------------------------------------ utils */
 
@@ -56,23 +54,9 @@ function athensParts() {
   const days = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
   const hour = parseInt(g('hour'), 10) % 24;
   const minute = parseInt(g('minute'), 10);
-  return {
-    day: days[g('weekday')],
-    minutes: hour * 60 + minute,
-    ymd: g('year') + g('month') + g('day'),
-    hhmm: String(hour).padStart(2, '0') + ':' + String(minute).padStart(2, '0')
-  };
+  return { day: days[g('weekday')], minutes: hour * 60 + minute, ymd: g('year') + g('month') + g('day') };
 }
 function athensNow() { const a = athensParts(); return { day: a.day, minutes: a.minutes }; }
-
-function shiftYmd(ymd, deltaDays) {
-  const d = new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8)));
-  d.setUTCDate(d.getUTCDate() + deltaDays);
-  return d.toISOString().slice(0, 10).replace(/-/g, '');
-}
-function weekdayOfYmd(ymd) {
-  return new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8))).getUTCDay();
-}
 function formatTime(d) {
   if (!d) return '—';
   try { return new Date(d).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' }); }
@@ -129,56 +113,164 @@ try { workLocation = JSON.parse(localStorage.getItem('workLocation')) || null; }
 /* --------------------------------------------------------- design layer */
 
 function injectAppStyles() {
-  if (document.getElementById('app-styles-118')) return;
+  if (document.getElementById('app-styles-21')) return;
   const s = document.createElement('style');
-  s.id = 'app-styles-118';
+  s.id = 'app-styles-21';
   s.textContent = `
 :root{
-  --ka-sea:#0F5B4F; --ka-sea-deep:#062A33; --ka-brass:#C98A2B; --ka-brass-lt:#E8B54A;
-  --ka-aegean:#0E6BA8; --ka-ok:#178A5B; --ka-warn:#C77E12; --ka-bad:#C0392B;
-  --ka-ink:var(--t-strong,#10262B); --ka-body:var(--t-body,#33555C); --ka-mut:var(--t-muted,#5E7A80);
-  --ka-surf:var(--surface,#fff); --ka-surf2:var(--surface-2,#E8F1EE);
-  --ka-line:var(--line,rgba(11,60,73,.14)); --ka-line2:var(--line-strong,rgba(11,60,73,.26));
+  --sea-950:#2B0002; --sea-900:#4A0004; --sea-800:#6E0006; --sea-700:#8A0008;
+  --sea-600:#A10009; --sea-500:#C21A22; --sea-400:#D9535A; --sea-200:#F0B9BC; --sea-100:#FBE9EA;
+  --brass-700:#8A6210; --brass-600:#A8781A; --brass-500:#C08A1C; --brass-400:#E8B54A; --brass-100:#FAEFD5;
+  --aegean-600:#0E6BA8; --aegean-500:#1273B8; --aegean-100:#DCEBF7;
+  --ok-600:#178A5B; --ok-100:#DCF2E6;
+  --warn-600:#B0700F; --warn-100:#FBEED3;
+  --danger-600:#E23D18; --danger-700:#C22F0F; --danger-100:#FDE6E1;
+  --info-600:#0E6BA8; --info-100:#DCEBF7;
+  --bg:#F7F2EF; --surface:#FFFFFF; --surface-2:#F2E8E5; --sand:#F5EBE1;
+  --t-strong:#241318; --t-body:#4A3238; --t-muted:#7A6167;
+  --accent-text:#8A0008; --accent-2:#0E6BA8; --temp:#6E0006; --brass-text:#8A6210;
+  --good-text:#178A5B; --warn-text:#B0700F; --bad-text:#C22F0F; --info-text:#0E6BA8;
+  --icon:#8A0008; --link:#8A0008; --primary:#A10009;
+  --line:rgba(161,0,9,.16); --line-strong:rgba(161,0,9,.32);
+  --overlay:rgba(255,252,251,.92); --scrim:rgba(43,0,2,.58);
+  --chip-bg:#FBE9EA; --chip-text:#6E0006;
+  --shadow-1:0 1px 2px rgba(43,0,2,.08),0 6px 18px rgba(43,0,2,.10);
+  --shadow-2:0 2px 6px rgba(43,0,2,.14),0 18px 44px rgba(43,0,2,.18);
+  --ring:0 0 0 3px rgba(232,181,74,.55);
+  --grad-sea:linear-gradient(135deg,#4A0004 0%,#6E0006 44%,#A10009 100%);
+  --grad-brass:linear-gradient(135deg,#E8B54A 0%,#C08A1C 58%,#8A6210 100%);
+  --grad-card:linear-gradient(160deg,#FFFFFF 0%,#FFFFFF 62%,#F7EFEC 100%);
+  --grad-now:linear-gradient(150deg,#4A0004 0%,#6E0006 50%,#A10009 100%);
+  --scroll-track:#F2E8E5; --scroll-thumb:#A10009; --scroll-thumb-hover:#C08A1C;
+  --ka-red:#A10009; --ka-red-deep:#4A0004; --ka-gold:#E8B54A; --ka-gold-deep:#C08A1C;
+  --ka-ink:var(--t-strong); --ka-body:var(--t-body); --ka-mut:var(--t-muted);
+  --ka-surf:var(--surface); --ka-surf2:var(--surface-2);
+  --ka-line:var(--line); --ka-line2:var(--line-strong);
+  --ka-ok:#178A5B; --ka-warn:#B0700F; --ka-bad:#C22F0F; --ka-info:#0E6BA8;
+  color-scheme:light;
 }
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#170A0D; --surface:#211014; --surface-2:#2C171C; --sand:#2A1D14;
+    --t-strong:#F8EDEE; --t-body:#E2CFD3; --t-muted:#B69CA2;
+    --accent-text:#F2AEB4; --accent-2:#7CC4F0; --temp:#F8EDEE; --brass-text:#E8B54A;
+    --good-text:#6FDCA8; --warn-text:#F0C060; --bad-text:#FF9C8A; --info-text:#7CC4F0;
+    --icon:#F2AEB4; --link:#F2AEB4; --primary:#F2AEB4;
+    --line:rgba(240,185,188,.20); --line-strong:rgba(240,185,188,.36);
+    --overlay:rgba(33,16,20,.93); --scrim:rgba(0,0,0,.70);
+    --chip-bg:#3A1620; --chip-text:#F5CDD2;
+    --sea-100:#3A1620; --sea-200:#7A2333; --brass-100:#3A2C12; --aegean-100:#10314A;
+    --ok-100:#10352A; --warn-100:#3A2C12; --danger-100:#3E1A12; --info-100:#10314A;
+    --shadow-1:0 1px 2px rgba(0,0,0,.55),0 8px 22px rgba(0,0,0,.45);
+    --shadow-2:0 2px 8px rgba(0,0,0,.6),0 18px 44px rgba(0,0,0,.55);
+    --grad-card:linear-gradient(160deg,#211014 0%,#211014 60%,#2C171C 100%);
+    --grad-now:linear-gradient(150deg,#380003 0%,#5C0005 50%,#8A0008 100%);
+    --scroll-track:#241318; --scroll-thumb:#8A0008; --scroll-thumb-hover:#C08A1C;
+    --ka-red:#F2AEB4; --ka-red-deep:#380003; --ka-gold:#E8B54A; --ka-gold-deep:#C08A1C;
+    --ka-ok:#6FDCA8; --ka-warn:#F0C060; --ka-bad:#FF9C8A; --ka-info:#7CC4F0;
+    color-scheme:dark;
+  }
+}
+
+*{scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) var(--scroll-track)}
+*::-webkit-scrollbar{width:11px;height:11px}
+*::-webkit-scrollbar-track{background:var(--scroll-track);border-radius:99px}
+*::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--sea-600),var(--sea-800));
+  border-radius:99px;border:3px solid var(--scroll-track)}
+*::-webkit-scrollbar-thumb:hover{background:var(--scroll-thumb-hover)}
+
+.ka-has-logo .header-left::before{display:none!important}
+.ka-logo{position:relative;flex:0 0 auto;width:40px;height:40px;border-radius:12px;overflow:hidden;
+  display:grid;place-items:center;background:#FFFFFF;
+  box-shadow:inset 0 0 0 1px rgba(232,181,74,.6),0 2px 8px rgba(0,0,0,.32)}
+.ka-logo-img{display:none;width:100%;height:100%;object-fit:contain;padding:2px}
+.ka-logo.has-img .ka-logo-img{display:block}
+.ka-logo.has-img .ka-logo-mono{display:none}
+.ka-logo-mono{font-weight:900;font-size:1.34rem;line-height:1;color:var(--ka-red)}
+.ka-logo:not(.has-img){background:radial-gradient(120% 120% at 30% 20%,#FFFFFF,#FBE9EA)}
+.app-header{border-bottom:1px solid rgba(232,181,74,.45)}
+.app-header::after{background:linear-gradient(90deg,transparent,#E8B54A,#F0B9BC,#E8B54A,transparent)}
+
+.ka-splash{position:fixed;inset:0;z-index:200;display:grid;place-items:center;
+  background:var(--grad-sea);opacity:0;transition:opacity .32s ease}
+.ka-splash.in{opacity:1}
+.ka-splash.out{opacity:0;pointer-events:none}
+.ka-splash-in{display:grid;justify-items:center;gap:12px;text-align:center;padding:24px;
+  transform:translateY(10px) scale(.97);transition:transform .5s cubic-bezier(.2,.8,.25,1)}
+.ka-splash.in .ka-splash-in{transform:none}
+.ka-splash-in img{width:132px;height:132px;object-fit:contain;background:#fff;border-radius:26px;padding:10px;
+  box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.ka-splash-in b{color:#FFF3F4;font-size:1.22rem;font-weight:900;letter-spacing:.01em}
+.ka-splash-in span{color:#F0B9BC;font-size:.68rem;letter-spacing:.28em;text-transform:uppercase}
+
+.ka-brand{display:flex;gap:14px;align-items:center;padding:14px;border-radius:16px;
+  background:var(--grad-card);border:1px solid var(--ka-line);box-shadow:var(--shadow-1);margin:0 0 14px}
+.ka-brand img{width:76px;height:76px;object-fit:contain;flex:0 0 auto;background:#fff;border-radius:16px;padding:5px;
+  border:1px solid var(--ka-line)}
+.ka-brand .kb-t{min-width:0}
+.ka-brand .kb-t b{display:block;font-size:1.02rem;font-weight:900;color:var(--ka-ink)}
+.ka-brand .kb-t span{display:block;font-size:.7rem;color:var(--ka-mut);margin-top:3px;line-height:1.45}
+.ka-brand .kb-t em{display:inline-block;font-style:normal;font-size:.62rem;font-weight:800;letter-spacing:.1em;
+  color:var(--brass-text);background:var(--brass-100);border-radius:99px;padding:3px 9px;margin-top:7px}
+
 .timestamp{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:right}
 .timestamp.stale{color:var(--ka-bad);font-weight:700}
 .card-title-row{flex-wrap:wrap}
+.card{border-left:3px solid transparent}
+.section-title::before,.card-title-row h3::before{background:var(--grad-brass)}
 
-.now-card .timestamp{background:rgba(4,31,38,.62);border-color:rgba(255,255,255,.34);color:#EAF6F2}
-.now-list li{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.26)}
-.now-list .k{color:#D8F0E8}
-.now-list .v{color:#F6FCFA}
+.ka-critical{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:16px;margin:0 0 14px;
+  background:linear-gradient(150deg,#8A0008,#4A0004);color:#FFF3F4;
+  border:1px solid rgba(232,181,74,.55);box-shadow:0 6px 22px rgba(74,0,4,.35)}
+.ka-critical .kc-ico{flex:0 0 auto;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+  background:rgba(232,181,74,.18);border:1px solid rgba(232,181,74,.5)}
+.ka-critical .kc-ico svg{stroke:#E8B54A}
+.ka-critical .kc-body{min-width:0;flex:1}
+.ka-critical .kc-tag{font-size:.6rem;font-weight:900;letter-spacing:.14em;color:#E8B54A}
+.ka-critical .kc-title{font-size:.92rem;font-weight:700;line-height:1.35;margin:3px 0 4px}
+.ka-critical .kc-title a{color:inherit;text-decoration:none;border-bottom:1px solid rgba(232,181,74,.5)}
+.ka-critical .kc-meta{font-size:.68rem;color:#F0B9BC;font-family:var(--mono,monospace)}
+.ka-critical.warn{background:linear-gradient(150deg,#8A5A0D,#5C3B06);border-color:rgba(232,181,74,.6)}
+
+.now-card .timestamp{background:rgba(43,0,2,.62);border-color:rgba(255,255,255,.34);color:#F8EDEE}
+.now-list li{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.24)}
+.now-list .k{color:#F2C9CD}
+.now-list .v{color:#FFF6F7}
 .now-list .v.good{color:#9FF0C0}
 .now-list .v.medium{color:#FFD98A}
 .now-list .v.bad{color:#FFB0A3}
+.now-action{background:var(--grad-brass);color:#2B0002}
+.greeting h2{background:linear-gradient(100deg,var(--accent-text),var(--brass-text) 70%,var(--accent-2));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
 
 .stop-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .stop-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ka-line);
   background:var(--ka-surf2);color:var(--ka-body);border-radius:999px;padding:7px 12px;
   font-size:.74rem;font-weight:700;cursor:pointer;transition:transform .14s ease,box-shadow .14s ease}
-.stop-chip:hover{box-shadow:0 2px 10px rgba(4,31,38,.14)}
+.stop-chip:hover{box-shadow:0 2px 10px rgba(43,0,2,.16)}
 .stop-chip:active{transform:scale(.96)}
-.stop-chip.active{background:linear-gradient(135deg,var(--ka-sea-deep),var(--ka-aegean));
-  color:#F1FAF6;border-color:transparent}
-.stop-chip .dir{font-size:.62rem;opacity:.88;font-weight:600}
+.stop-chip.active{background:var(--grad-sea);color:#FFF3F4;border-color:transparent}
+.stop-chip .dir{font-size:.62rem;opacity:.9;font-weight:600}
 .stop-chip .warn{width:7px;height:7px;border-radius:50%;background:var(--ka-warn);display:inline-block}
 
 .stop-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
 .stop-head .nm{font-size:1.05rem;font-weight:800;color:var(--ka-ink);line-height:1.25}
-.stop-head .ds{font-family:var(--mono,monospace);font-size:.74rem;color:var(--ka-aegean);
-  background:var(--aegean-100,#DCEBF7);padding:3px 9px;border-radius:999px;white-space:nowrap}
+.stop-head .ds{font-family:var(--mono,monospace);font-size:.74rem;color:var(--ka-info);
+  background:var(--info-100);padding:3px 9px;border-radius:999px;white-space:nowrap}
+.stop-street{display:inline-block;font-size:.68rem;font-weight:800;color:var(--brass-text);
+  background:var(--brass-100);border-radius:999px;padding:3px 9px;margin-left:6px}
 .opp-hint{font-size:.72rem;color:var(--ka-mut);margin:0 0 10px;line-height:1.45}
 .opp-hint b{color:var(--ka-body)}
 
 .dir-groups{display:grid;gap:7px;margin:0 0 12px}
 .dir-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;border-radius:12px;
   border:1px solid var(--ka-line);background:var(--ka-surf2)}
-.dir-group.W{border-left:3px solid var(--ka-aegean)}
+.dir-group.W{border-left:3px solid var(--ka-info)}
 .dir-group.E{border-left:3px solid var(--ka-ok)}
-.dir-group.C{border-left:3px solid var(--ka-brass)}
+.dir-group.C{border-left:3px solid var(--ka-gold-deep)}
 .dir-group.U{border-left:3px solid var(--ka-mut)}
 .dg-label{font-size:.66rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
-.dir-group.W .dg-label{color:var(--ka-aegean)}
+.dir-group.W .dg-label{color:var(--ka-info)}
 .dir-group.E .dg-label{color:var(--ka-ok)}
 .dir-group.C .dg-label{color:var(--ka-warn)}
 .dir-group.U .dg-label{color:var(--ka-mut)}
@@ -189,23 +281,20 @@ function injectAppStyles() {
 .arr-live-tag i{width:7px;height:7px;border-radius:50%;background:var(--ka-ok);
   box-shadow:0 0 8px rgba(23,138,91,.65);animation:ka-pulse 1.7s ease-in-out infinite}
 @keyframes ka-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.35);opacity:.75}}
-
 .arr-row{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--ka-line)}
 .arr-row:last-child{border-bottom:0}
-.arr-dest{font-size:.75rem;color:var(--ka-body);display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
-.arr-min{margin-left:auto;font-weight:800;font-size:1.02rem;color:var(--ka-ink);
+.arr-dest{font-size:.78rem;color:var(--ka-body);display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.arr-min{margin-left:auto;font-weight:800;font-size:1.05rem;color:var(--ka-ink);
   font-variant-numeric:tabular-nums;white-space:nowrap}
 .cmp{font-size:.6rem;font-weight:800;padding:2px 7px;border-radius:999px;white-space:nowrap}
-.cmp.W{background:var(--info-100,#DCEBF7);color:var(--ka-aegean)}
-.cmp.E{background:var(--ok-100,#DCF2E6);color:var(--ka-ok)}
-.cmp.C{background:var(--warn-100,#FBEED3);color:var(--ka-warn)}
+.cmp.W{background:var(--info-100);color:var(--ka-info)}
+.cmp.E{background:var(--ok-100);color:var(--ka-ok)}
 
 .arr-state{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:12px;
-  font-size:.82rem;line-height:1.5;margin:4px 0 10px}
+  font-size:.84rem;line-height:1.5;margin:4px 0 10px}
 .arr-state b{display:block;margin-bottom:3px}
-.arr-state.err{background:var(--danger-100,#FBE3DF);border:1px solid var(--ka-bad);color:#8f2b20}
+.arr-state.err{background:var(--danger-100);border:1px solid var(--ka-bad);color:var(--ka-bad)}
 .arr-state.none{background:var(--ka-surf2);border:1px solid var(--ka-line);color:var(--ka-body)}
-.arr-state small{opacity:.85}
 .arr-retry{margin-top:9px;min-height:36px;padding:6px 15px;border-radius:999px;border:1px solid currentColor;
   background:transparent;color:inherit;font-weight:800;font-size:.76rem;cursor:pointer}
 .arr-retry:active{transform:scale(.96)}
@@ -213,29 +302,11 @@ function injectAppStyles() {
 .sl-chip{display:inline-flex;align-items:center;gap:6px;background:var(--ka-surf);
   border:1px solid var(--ka-line);border-radius:999px;padding:3px 10px 3px 3px;
   font-size:.7rem;color:var(--ka-body);cursor:pointer}
-.sl-chip:hover{border-color:var(--ka-brass)}
+.sl-chip:hover{border-color:var(--ka-gold-deep)}
 .sl-chip b{display:inline-grid;place-items:center;min-width:26px;height:20px;padding:0 6px;
-  border-radius:7px;background:linear-gradient(135deg,var(--ka-brass-lt),var(--ka-brass));
-  color:#041F26;font-size:.7rem}
+  border-radius:7px;background:var(--grad-brass);color:#2B0002;font-size:.7rem}
 .line-badge{display:inline-grid;place-items:center;min-width:30px;height:26px;padding:0 8px;
-  border-radius:9px;background:linear-gradient(135deg,var(--ka-brass-lt),var(--ka-brass));
-  color:#041F26;font-weight:800;font-size:.78rem;cursor:pointer}
-
-.sched-box{margin-top:12px;border:1px solid var(--ka-line2);border-radius:14px;overflow:hidden;background:var(--ka-surf)}
-.sched-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
-  padding:9px 12px;background:var(--warn-100,#FBEED3);border-bottom:1px solid var(--ka-line)}
-.sched-tag{font-size:.6rem;font-weight:800;letter-spacing:.09em;color:var(--ka-warn)}
-.sched-head small{font-size:.64rem;color:var(--ka-warn);opacity:.9}
-.sched-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--ka-line)}
-.sched-row:last-of-type{border-bottom:0}
-.sched-dest{font-size:.72rem;color:var(--ka-body);min-width:0;flex:1;line-height:1.35}
-.sched-times{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
-.tp{font-size:.74rem;font-weight:800;font-variant-numeric:tabular-nums;padding:3px 9px;border-radius:999px;
-  background:var(--ka-surf2);color:var(--ka-ink);border:1px solid var(--ka-line);white-space:nowrap}
-.tp.soon{background:var(--ok-100,#DCF2E6);color:var(--ka-ok);border-color:transparent}
-.sched-none{font-size:.7rem;color:var(--ka-mut);font-style:italic}
-.sched-note{font-size:.66rem;color:var(--ka-mut);margin:0;padding:9px 12px;line-height:1.5;background:var(--ka-surf2)}
-.sched-note a{color:var(--ka-body);font-weight:700}
+  border-radius:9px;background:var(--grad-brass);color:#2B0002;font-weight:800;font-size:.78rem;cursor:pointer}
 
 .fl-legend{display:flex;flex-wrap:wrap;gap:8px 12px;margin:0 0 10px;font-size:.66rem;color:var(--ka-mut)}
 .fl-legend span{display:inline-flex;align-items:center;gap:5px}
@@ -244,49 +315,142 @@ function injectAppStyles() {
 .status-dot.boarding{background:#E8B54A;box-shadow:0 0 8px rgba(232,181,74,.6)}
 .status-dot.departed{background:#1273B8;box-shadow:0 0 8px rgba(18,115,184,.6)}
 .status-dot.arrived{background:#178A5B;box-shadow:0 0 8px rgba(23,138,91,.6)}
-.status-dot.delayed{background:#C77E12;box-shadow:0 0 8px rgba(199,126,18,.6)}
-.status-dot.cancelled{background:#C0392B;box-shadow:0 0 8px rgba(192,57,43,.6)}
+.status-dot.delayed{background:#B0700F;box-shadow:0 0 8px rgba(176,112,15,.6)}
+.status-dot.cancelled{background:#E23D18;box-shadow:0 0 8px rgba(226,61,24,.6)}
 .status-dot.lastcall{background:#C2417E;box-shadow:0 0 8px rgba(194,65,126,.6)}
 .status-dot.unknown{background:#9AA5B1}
 
-.board-card{border-left:4px solid var(--ka-brass)}
+.board-card{border-left:4px solid var(--ka-gold-deep)}
 .board-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap}
 .board-head h3{margin:0;font-size:.95rem;font-weight:800;color:var(--ka-ink);display:flex;align-items:center;gap:8px}
 .board-sub{font-size:.66rem;letter-spacing:.07em;text-transform:uppercase;color:var(--ka-mut)}
 .board-item{display:flex;gap:10px;align-items:flex-start;padding:10px 2px;border-bottom:1px solid var(--ka-line)}
 .board-item:last-child{border-bottom:0}
 .board-ico{flex:0 0 auto;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--ka-surf2)}
-.board-ico.road{background:var(--danger-100,#FBE3DF)}
+.board-ico.road{background:var(--danger-100)}
 .board-ico.road svg{stroke:var(--ka-bad)}
-.board-ico.transit{background:var(--info-100,#DCEBF7)}
-.board-ico.transit svg{stroke:var(--ka-aegean)}
+.board-ico.transit{background:var(--info-100)}
+.board-ico.transit svg{stroke:var(--ka-info)}
 .board-body{min-width:0;flex:1}
-.board-kind{font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;font-weight:800;color:var(--ka-aegean)}
+.board-kind{font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;font-weight:800;color:var(--ka-info)}
 .board-kind.road{color:var(--ka-bad)}
 .board-title{font-size:.85rem;font-weight:600;color:var(--ka-ink);line-height:1.35;margin:2px 0}
 .board-title a{color:inherit;text-decoration:none}
-.board-title a:hover{color:var(--ka-aegean)}
+.board-title a:hover{color:var(--ka-red)}
 .board-meta{font-size:.66rem;color:var(--ka-mut);font-family:var(--mono,monospace)}
 .board-clear{display:flex;gap:10px;align-items:center;padding:6px 2px;font-size:.82rem;color:var(--ka-ok);font-weight:600}
 .board-more{margin-top:8px;width:100%;min-height:38px;border:1px solid var(--ka-line2);border-radius:10px;
   background:var(--ka-surf2);color:var(--ka-body);font-weight:700;font-size:.78rem;cursor:pointer}
 .board-hidden{display:none}
 
-.news-stale{background:var(--warn-100,#FBEED3);border:1px solid var(--ka-warn);color:#8a5a0d;
+.news-stale{background:var(--warn-100);border:1px solid var(--ka-warn);color:var(--ka-warn);
   border-radius:12px;padding:11px 13px;font-size:.8rem;margin:0 0 12px;line-height:1.5}
-.news-stale a{color:#8a5a0d;font-weight:800}
+.news-stale a{color:inherit;font-weight:800}
 
-.modal-body{scrollbar-width:thin;scrollbar-color:var(--ka-sea) var(--ka-surf2)}
-.modal-body::-webkit-scrollbar{width:9px}
-.modal-body::-webkit-scrollbar-track{background:var(--ka-surf2);border-radius:999px}
-.modal-body::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--ka-sea),var(--ka-aegean));border-radius:999px}
+.modal-body{scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) var(--scroll-track)}
+.badge-dot{background:var(--ka-gold);box-shadow:0 0 0 2px var(--sea-800),0 0 10px rgba(232,181,74,.85)}
+.nav-item.active{color:var(--accent-text)}
+.nav-item.active::before{background:var(--grad-brass)}
+.dest-chip{border-color:var(--ka-gold-deep);background:var(--brass-100);color:var(--brass-text)}
+.dest-chip:hover{background:var(--ka-gold);color:#2B0002}
+.qa-btn{color:var(--accent-text)}
+.qa-btn svg{stroke:var(--brass-text)}
+.primary-btn{background:var(--grad-sea);color:#FFF3F4}
+.inline-link{color:var(--link);border-bottom-color:var(--ka-gold)}
 
 @media (prefers-reduced-motion:reduce){
   .arr-live-tag i{animation:none}
-  .stop-chip,.arr-retry{transition:none}
+  .stop-chip,.arr-retry,.ka-splash,.ka-splash-in{transition:none}
 }
 `;
   document.head.appendChild(s);
+}
+
+/* ------------------------------------------------------------- brand */
+
+function makeLogoImg(src, cls, alt) {
+  const img = document.createElement('img');
+  img.className = cls;
+  img.src = src;
+  img.alt = alt || '';
+  img.decoding = 'async';
+  return img;
+}
+function installHeaderLogo() {
+  const left = document.querySelector('.header-left');
+  if (!left || document.getElementById('ka-logo')) return;
+  const wrap = document.createElement('span');
+  wrap.id = 'ka-logo';
+  wrap.className = 'ka-logo';
+  const img = makeLogoImg(LOGO_SMALL, 'ka-logo-img', 'Δήμος Καλαμαριάς');
+  img.addEventListener('load', () => wrap.classList.add('has-img'));
+  img.addEventListener('error', () => wrap.classList.remove('has-img'));
+  const mono = document.createElement('span');
+  mono.className = 'ka-logo-mono';
+  mono.setAttribute('aria-hidden', 'true');
+  mono.textContent = 'Κ';
+  wrap.appendChild(img);
+  wrap.appendChild(mono);
+  left.insertBefore(wrap, left.firstChild);
+  document.body.classList.add('ka-has-logo');
+}
+function installIcons() {
+  const add = (rel, href, sizes) => {
+    if (document.querySelector('link[rel="' + rel + '"][data-ka="1"]')) return;
+    const l = document.createElement('link');
+    l.rel = rel; l.href = href; l.setAttribute('data-ka', '1');
+    if (sizes) l.sizes = sizes;
+    document.head.appendChild(l);
+  };
+  add('icon', LOGO_SMALL);
+  add('apple-touch-icon', LOGO_LARGE, '512x512');
+}
+function installBrandCard() {
+  const more = document.getElementById('view-more');
+  if (!more || document.getElementById('ka-brand')) return;
+  const box = document.createElement('div');
+  box.id = 'ka-brand';
+  box.className = 'ka-brand';
+  const img = makeLogoImg(LOGO_LARGE, '', 'Έμβλημα Δήμου Καλαμαριάς');
+  img.addEventListener('error', () => { img.style.display = 'none'; });
+  const t = document.createElement('div');
+  t.className = 'kb-t';
+  t.innerHTML = '<b>Καλαμαριά-info</b>' +
+    '<span>Οδηγός πόλης για την Καλαμαριά. Μετρό, λεωφορεία, κίνηση, εφημερίες, πτήσεις.</span>' +
+    '<em>ΕΚΔΟΣΗ ' + esc(APP_VERSION) + '</em>';
+  box.appendChild(img);
+  box.appendChild(t);
+  more.insertBefore(box, more.firstChild);
+}
+function showSplash() {
+  let seen = false;
+  try { seen = sessionStorage.getItem('ka_splash') === '1'; } catch (e) { seen = false; }
+  if (seen) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  try { sessionStorage.setItem('ka_splash', '1'); } catch (e) { /* ιδιωτική λειτουργία */ }
+  const el = document.createElement('div');
+  el.className = 'ka-splash';
+  el.id = 'ka-splash';
+  const inner = document.createElement('div');
+  inner.className = 'ka-splash-in';
+  const img = makeLogoImg(LOGO_LARGE, '', '');
+  img.addEventListener('error', () => { img.style.display = 'none'; });
+  const b = document.createElement('b'); b.textContent = 'Καλαμαριά-info';
+  const sp = document.createElement('span'); sp.textContent = 'Για την Καλαμαριά';
+  inner.appendChild(img); inner.appendChild(b); inner.appendChild(sp);
+  el.appendChild(inner);
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('in'));
+  let done = false;
+  const kill = () => {
+    if (done) return;
+    done = true;
+    el.classList.add('out');
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 420);
+  };
+  el.addEventListener('click', kill);
+  setTimeout(kill, 950);
+  setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 1700);
 }
 
 /* --------------------------------------------------- destinations / POI */
@@ -312,26 +476,23 @@ function resolveDestination(q) {
   return null;
 }
 
-/* -------------------------------------------- lines, directions, aliases */
+/* -------------------------------------------- lines, directions, streets */
 
 const EAST_TERMS = ['ΧΑΛΚΙΔΙΚΗΣ', 'ΙΚΕΑ', 'ΑΕΡΟΔΡΟΜΙΟ', 'ΓΕΡΜΑΝΙΚΗ', 'ΚΡΗΝΗΣ', 'ΚΑΛΑΜΑΡΙΑ',
   'ΦΟΙΝΙΚΑΣ', 'ΜΟΥΣΧΟΥΝΤΗ', 'ΔΙΚΑΣΤΩΝ', 'ΚΗΦΙΣΙΑ'];
 const WEST_TERMS = ['ΒΕΝΙΖΕΛΟΥ', 'ΠΛΑΤΕΙΑ ΕΛΕΥΘΕΡΙΑΣ', 'ΜΑΚΕΔΟΝΙΑ', 'Κ.Τ.Ε.Λ', 'Ν.Σ.ΣΤΑΘΜΟΣ',
   'ΝΕΟΣ ΣΙΔΗΡΟΔΡΟΜΙΚΟΣ', 'ΣΙΝΤΡΙΒΑΝΙ', 'ΠΑΝΕΠΙΣΤΗΜΙΟ', 'ΔΙΚΑΣΤΗΡΙΑ', 'ΑΓ. ΙΩΑΝΝΗΣ'];
 
-// Παλιοί κωδικοί ΟΑΣΘ -> υποψήφιοι κωδικοί ΟΣΕΘ (μετά την Απόφ. 47/2026).
-const LINE_ALIASES = {
-  '6': ['6A', '6B'],
-  '7': ['7T'],
-  '4': ['4A', '4B', '4E', '4M'],
-  '5': ['5', '5A', '5B'],
-  '33': ['33', '33A', '33B'],
-  '39': ['39', '39A', '39B', '39Σ'],
-  '1N': ['1N', '01N'],
-  '1X': ['1X', '01X'],
-  '2K': ['2K'], '3K': ['3K'], '45Y': ['45Y']
+// Επιβεβαιωμένο από τον χρήστη: δύο πυλώνες, ίδιο όνομα, διαφορετικός δρόμος.
+const STOP_STREETS = {
+  'ιερα μητροπολη ν κρηνησ και καλαμαριασ': { E: 'Χηλής', W: 'Κερασούντος' }
 };
-
+function streetKey(s) { return normGr(s).replace(/\./g, '').replace(/\s+/g, ' ').trim(); }
+function streetOf(stop, dir) {
+  const m = STOP_STREETS[streetKey(stop.stopName || '')];
+  if (!m) return '';
+  return (dir === 'E' ? m.E : dir === 'W' ? m.W : '') || '';
+}
 function compassOf(toward) {
   const t = normGr(toward);
   if (!t) return '?';
@@ -355,45 +516,30 @@ function dirGroupLabel(c) {
 function shortToward(t) {
   return String(t || '').replace(/^Τ\.Σ\.\s*/, 'ΤΣ ').replace(/^ΣΤΑΘΜΟΣ\s*/, 'ΣΤ. ').slice(0, 30);
 }
-
-/** Ομαδοποιεί τις γραμμές μιας στάσης ανά πραγματική κατεύθυνση. */
 function linesByDirection(stop) {
   const map = new Map();
   (stop.lines || []).forEach(l => {
     if (!l || !l.line) return;
     const cur = map.get(l.line) || { line: l.line, dirs: new Set(), toward: null, circular: false };
-    if (l.circular) {
-      cur.circular = true;
-    } else {
+    if (l.circular) cur.circular = true;
+    else {
       const c = compassOf(l.toward);
-      if (c !== '?') {
-        cur.dirs.add(c);
-        if (!cur.toward) cur.toward = l.toward;
-      } else if (!cur.toward && l.toward) {
-        cur.toward = l.toward;
-      }
+      if (c !== '?') { cur.dirs.add(c); if (!cur.toward) cur.toward = l.toward; }
+      else if (!cur.toward && l.toward) cur.toward = l.toward;
     }
     map.set(l.line, cur);
   });
-
   const groups = { W: [], E: [], C: [], U: [] };
   map.forEach(info => {
-    if (info.dirs.size === 1) {
-      const d = [...info.dirs][0];
-      groups[d].push(info);
-    } else if (info.dirs.size > 1) {
-      // Η ίδια γραμμή εξυπηρετεί και τις δύο ροές από αυτό το σημείο.
-      groups.W.push(Object.assign({}, info, { forced: 'W' }));
-      groups.E.push(Object.assign({}, info, { forced: 'E' }));
-    } else if (info.circular) {
-      groups.C.push(info);
-    } else {
-      groups.U.push(info);
-    }
+    if (info.dirs.size === 1) groups[[...info.dirs][0]].push(info);
+    else if (info.dirs.size > 1) {
+      groups.W.push(Object.assign({}, info));
+      groups.E.push(Object.assign({}, info));
+    } else if (info.circular) groups.C.push(info);
+    else groups.U.push(info);
   });
   return groups;
 }
-
 function stopDirection(stop) {
   const g = linesByDirection(stop);
   const hasW = g.W.length > 0, hasE = g.E.length > 0;
@@ -403,7 +549,6 @@ function stopDirection(stop) {
   if (g.C.length) return 'C';
   return '?';
 }
-
 function pickToward(stop, lineCode) {
   const cands = (stop.lines || []).filter(l => l.line === lineCode && !l.circular);
   if (!cands.length) {
@@ -418,130 +563,6 @@ function pickToward(stop, lineCode) {
   return cands[0].toward;
 }
 
-/* ------------------------------------- static GTFS timetable (fallback) */
-
-const staticCache = {};
-async function loadStaticJson(path) {
-  if (staticCache[path] !== undefined) return staticCache[path];
-  try {
-    const r = await fetch(DATA_BASE + path, { cache: 'force-cache' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    staticCache[path] = await r.json();
-  } catch (e) {
-    staticCache[path] = null;
-  }
-  return staticCache[path];
-}
-function serviceActive(cal, sid, ymd) {
-  const s = cal && cal.services && cal.services[sid];
-  if (!s) return false;
-  if ((s.removed_dates || []).includes(ymd)) return false;
-  if ((s.added_dates || []).includes(ymd)) return true;
-  const w = s.weekly;
-  if (!w || !s.start_date || !s.end_date) return false;
-  if (ymd < s.start_date || ymd > s.end_date) return false;
-  const names = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-  return String(w[names[weekdayOfYmd(ymd)]]) === '1';
-}
-function gtfsSeconds(t) {
-  const m = String(t || '').trim().match(/^(\d{1,3}):(\d{2})(?::(\d{2}))?$/);
-  if (!m) return null;
-  return (+m[1]) * 3600 + (+m[2]) * 60 + (m[3] ? +m[3] : 0);
-}
-
-/** Επόμενες αναχωρήσεις ανά γραμμή για τη συγκεκριμένη στάση. */
-async function scheduleForStop(stop) {
-  const lines = [...new Set((stop.lines || []).map(l => l.line).filter(Boolean))];
-  if (!stop.stop_code || !lines.length) return [];
-  const [idx, cal] = await Promise.all([
-    loadStaticJson('timetable_index.json'),
-    loadStaticJson('service_calendar.json')
-  ]);
-  if (!idx || !cal || !Array.isArray(idx.lines)) return [];
-
-  const a = athensParts();
-  const nowSec = a.minutes * 60;
-  const today = a.ymd;
-  const yesterday = shiftYmd(today, -1);
-  const rows = [];
-
-  for (const line of lines.slice(0, 8)) {
-    const candidates = [line].concat(LINE_ALIASES[line] || []);
-    const metas = idx.lines.filter(m => candidates.includes(m.match_key));
-    const times = [];
-    let display = line;
-    let dest = null;
-
-    for (const meta of metas) {
-      const file = String(meta.file || '').replace(/^data\//, '');
-      const data = await loadStaticJson(file);
-      if (!data || !Array.isArray(data.entries)) continue;
-      const entries = data.entries.filter(e => String(e.stop_code) === String(stop.stop_code));
-      if (!entries.length) continue;
-      if (!dest) {
-        const t = pickToward(stop, line);
-        dest = t || null;
-      }
-      display = meta.display || display;
-      for (const e of entries) {
-        for (const sid of Object.keys(e.by_service || {})) {
-          for (const t of e.by_service[sid]) {
-            const sec = gtfsSeconds(t);
-            if (sec == null) continue;
-            if (sec >= 86400) {
-              if (serviceActive(cal, sid, yesterday)) {
-                const rel = sec - 86400 - nowSec;
-                if (rel >= -60 && rel <= 6 * 3600) times.push(rel);
-              }
-              if (serviceActive(cal, sid, today)) {
-                const rel = sec - nowSec;
-                if (rel >= -60 && rel <= 6 * 3600) times.push(rel);
-              }
-            } else if (serviceActive(cal, sid, today)) {
-              const rel = sec - nowSec;
-              if (rel >= -60 && rel <= 6 * 3600) times.push(rel);
-            }
-          }
-        }
-      }
-    }
-
-    times.sort((x, y) => x - y);
-    const uniq = [];
-    const seen = new Set();
-    for (const t of times) {
-      const k = Math.round(t / 60);
-      if (seen.has(k)) continue;
-      seen.add(k);
-      uniq.push(t);
-      if (uniq.length === 3) break;
-    }
-    rows.push({ line, display, dest, times: uniq, found: metas.length > 0 });
-  }
-  return rows;
-}
-
-function renderSchedule(rows) {
-  if (!rows || !rows.length) return '';
-  const body = rows.map(r => {
-    const times = r.times.length
-      ? '<div class="sched-times">' + r.times.map(t =>
-          '<span class="tp' + (t <= 120 ? ' soon' : '') + '">' +
-          (t <= 60 ? 'τώρα' : Math.round(t / 60) + '′') + '</span>').join('') + '</div>'
-      : '<span class="sched-none">' + (r.found ? 'κανένα δρομολόγιο τις επόμενες ώρες' : 'χωρίς διαθέσιμο ωράριο') + '</span>';
-    const dest = r.dest ? esc(shortToward(r.dest)) : 'προορισμός άγνωστος';
-    return '<div class="sched-row"><span class="line-badge">' + esc(r.display) + '</span>' +
-      '<span class="sched-dest">' + dest + '</span>' + times + '</div>';
-  }).join('');
-
-  return '<div class="sched-box">' +
-    '<div class="sched-head"><span class="sched-tag">ΚΑΤΑ ΠΡΟΓΡΑΜΜΑ · ΟΧΙ ΖΩΝΤΑΝΑ</span>' +
-    '<small>επόμενες αναχωρήσεις</small></div>' + body +
-    '<p class="sched-note">Στατικό ωράριο από το επίσημο GTFS του ΟΣΕΘ, για τη σημερινή ημέρα. ' +
-    'Δεν αντικαθιστά τις ζωντανές αφίξεις. <a href="' + OSETH_URL + '" target="_blank" rel="noopener">Επίσημη ενημέρωση</a>.</p>' +
-    '</div>';
-}
-
 /* ------------------------------------------------------------ weather */
 
 function setGreeting() {
@@ -554,17 +575,17 @@ function setGreeting() {
   if (el) el.textContent = t;
 }
 function weatherCodeToIcon(code) {
-  const sun = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#EAB308" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
-  const cloud = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>';
-  const rain = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6M8 14v6M12 16v6"/></svg>';
+  const sun = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#E8B54A" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
+  const cloud = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#9AA5B1" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>';
+  const rain = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#1273B8" stroke-width="2"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6M8 14v6M12 16v6"/></svg>';
   if (code === 0) return { icon: sun, text: 'Αίθριος' };
-  if (code <= 3) return { icon: cloud.replace('#6B7280', '#EAB308'), text: 'Μερικώς συννεφιασμένο' };
+  if (code <= 3) return { icon: cloud.replace('#9AA5B1', '#E8B54A'), text: 'Μερικώς συννεφιασμένο' };
   if (code <= 48) return { icon: cloud, text: 'Ομίχλη' };
   if (code <= 67) return { icon: rain, text: 'Βροχή' };
-  if (code <= 77) return { icon: rain.replace('#3B82F6', '#E5E7EB'), text: 'Χιόνι' };
+  if (code <= 77) return { icon: rain.replace('#1273B8', '#C9D6E2'), text: 'Χιόνι' };
   if (code <= 82) return { icon: rain, text: 'Μπόρες' };
-  if (code <= 86) return { icon: rain.replace('#3B82F6', '#E5E7EB'), text: 'Χιονοπτώσεις' };
-  if (code <= 99) return { icon: rain.replace('#3B82F6', '#EAB308'), text: 'Καταιγίδα' };
+  if (code <= 86) return { icon: rain.replace('#1273B8', '#C9D6E2'), text: 'Χιονοπτώσεις' };
+  if (code <= 99) return { icon: rain.replace('#1273B8', '#E23D18'), text: 'Καταιγίδα' };
   return { icon: cloud, text: '—' };
 }
 async function loadWeather() {
@@ -617,10 +638,8 @@ async function loadTrafficHome() {
       fetch(API_BASE + '/api/traffic').catch(() => null),
       fetch(API_BASE + '/api/routes?lat=' + userLat + '&lng=' + userLng).catch(() => null)
     ]);
-
     let levelText = 'Μη διαθέσιμο', avg = 0, g = 0, y = 0, r = 0, tot = 0;
     let uSum = 0, uN = 0, upd = null, stale = false;
-
     if (tr && tr.ok) {
       const t = await tr.json();
       upd = t.updatedAt || t.checkedAt || null;
@@ -649,7 +668,6 @@ async function loadTrafficHome() {
         if (stale) levelText = 'Παλαιά δεδομένα κίνησης';
       }
     }
-
     const le = $('#traffic-level-text');
     if (le) {
       le.textContent = levelText;
@@ -657,7 +675,6 @@ async function loadTrafficHome() {
     }
     const av = $('#traffic-avg-speed');
     if (av) av.textContent = tot ? avg : '—';
-
     const gp = tot ? Math.round(g / tot * 100) : 0;
     const yp = tot ? Math.round(y / tot * 100) : 0;
     const rp = tot ? Math.round(r / tot * 100) : 0;
@@ -665,13 +682,10 @@ async function loadTrafficHome() {
     const setT = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v + '%'; };
     setW('bar-green', gp); setW('bar-yellow', yp); setW('bar-orange', rp);
     setT('label-green', gp); setT('label-yellow', yp); setT('label-orange', rp);
-
     ensureStamp('.traffic-status-card .card-title-row', 'traffic-updated');
     setStamp('traffic-updated', upd, { stale });
-
     const ac = $('#main-alert-card');
     if (ac) ac.hidden = true;
-
     if (rr && rr.ok) {
       const rd = await rr.json();
       if (rd.success && Array.isArray(rd.routes)) {
@@ -691,18 +705,15 @@ async function loadTrafficHome() {
         }
       }
     }
-  } catch (e) {
-    console.error('Traffic home error', e);
-  }
+  } catch (e) { console.error('Traffic home error', e); }
   renderNow();
 }
 
 /* ---------------------------------------------------------- bus card */
 
-function busErrorBlock(title, detail, note) {
-  return '<div class="arr-state err"><div><b>' + esc(title) + '</b>' + esc(detail) +
-    (note ? '<br><small>' + esc(note) + '</small>' : '') +
-    '<br><button class="arr-retry" data-bus-retry="1">Δοκίμασε ξανά</button></div></div>';
+function busStateBlock(kind, title, detail) {
+  return '<div class="arr-state ' + kind + '"><div><b>' + esc(title) + '</b>' + esc(detail) +
+    '<br><button class="arr-retry" data-bus-retry="1">Ανανέωση</button></div></div>';
 }
 function bindBusRetry(container) {
   container.querySelectorAll('[data-bus-retry]').forEach(b => {
@@ -713,24 +724,22 @@ function lineChip(info) {
   const label = info.toward ? shortToward(info.toward) : '';
   return '<span class="sl-chip"><b>' + esc(info.line) + '</b>' + esc(label) + '</span>';
 }
-
 function renderBusCard() {
   const data = window.__oasth;
   const c = $('#oasth-live-content');
   if (!c) return;
-
   if (!data || !Array.isArray(data.stops) || !data.stops.length) {
-    c.innerHTML = busErrorBlock('Δεν φορτώθηκαν οι στάσεις',
-      (data && data.error) || 'Δεν ήταν δυνατή η λήψη από τον ΟΑΣΘ.', '');
+    c.innerHTML = busStateBlock('err', 'Δεν φορτώθηκαν οι στάσεις',
+      (data && data.error) || 'Δεν ήταν δυνατή η λήψη από τον ΟΑΣΘ.');
     bindBusRetry(c);
     return;
   }
-
   const stops = data.stops;
   const sel = Math.min(Math.max(window.__busSel || 0, 0), stops.length - 1);
   const stop = stops[sel];
   const dir = stopDirection(stop);
   const groups = linesByDirection(stop);
+  const street = streetOf(stop, dir);
 
   let opp = null;
   if (dir === 'E' || dir === 'W') {
@@ -741,35 +750,29 @@ function renderBusCard() {
       return getDistance(stop.lat, stop.lng, s.lat, s.lng) < 0.15;
     });
   }
-
   const chips = stops.map((s, i) => {
     const warn = s.arrivals_status === 'error' ? '<span class="warn" title="αποτυχία λήψης"></span>' : '';
+    const st = streetOf(s, stopDirection(s));
     return '<button class="stop-chip' + (i === sel ? ' active' : '') + '" data-stop="' + i + '">' +
-      esc(s.stopName) + warn +
+      esc(s.stopName) + (st ? ' · ' + esc(st) : '') + warn +
       '<span class="dir">' + esc(dirShort(stopDirection(s))) + ' · ' + Math.round(s.distance) + 'μ</span></button>';
   }).join('');
 
   const order = ['W', 'E', 'C', 'U'];
   const activeGroups = order.filter(k => groups[k].length);
-  let dirHtml = '';
-  if (activeGroups.length) {
-    dirHtml = '<div class="dir-groups">' + activeGroups.map(k =>
+  const dirHtml = activeGroups.length
+    ? '<div class="dir-groups">' + activeGroups.map(k =>
       '<div class="dir-group ' + k + '"><span class="dg-label">' + esc(dirGroupLabel(k)) + '</span>' +
-      '<span class="dg-lines">' + groups[k].map(lineChip).join('') + '</span></div>'
-    ).join('') + '</div>';
-  }
+      '<span class="dg-lines">' + groups[k].map(lineChip).join('') + '</span></div>').join('') + '</div>'
+    : '';
 
   const status = stop.arrivals_status || ((stop.arrivals || []).length ? 'live' : 'empty');
-  let body = '';
-
+  let body;
   if (status === 'error') {
-    body = busErrorBlock('Δεν φορτώθηκαν οι αφίξεις αυτής της στάσης',
-      'Η υπηρεσία ΟΑΣΘ δεν απάντησε σωστά. Αυτό δεν σημαίνει ότι δεν υπάρχουν λεωφορεία.',
-      stop.arrivals_note || '');
+    body = busStateBlock('err', 'Δεν φορτώθηκαν οι αφίξεις', 'Δοκίμασε ξανά σε λίγο.');
   } else if (status === 'empty') {
-    body = '<div class="arr-state none"><div><b>Δεν αναφέρονται οχήματα τώρα</b>' +
-      'Ο ΟΑΣΘ απάντησε κανονικά, αλλά δεν δηλώνει όχημα σε προσέγγιση. ' +
-      'Δες παρακάτω τις αναχωρήσεις κατά πρόγραμμα.</div></div>';
+    body = busStateBlock('none', 'Δεν υπάρχουν ζωντανές αφίξεις αυτή τη στιγμή',
+      'Δεν δηλώνεται όχημα σε προσέγγιση για τη στάση.');
   } else {
     const arr = (stop.arrivals || []).slice().sort((a, b) => a.minutes - b.minutes);
     body = '<div class="arr-live-tag"><i></i>ΖΩΝΤΑΝΕΣ ΑΦΙΞΕΙΣ</div>' + arr.map(a => {
@@ -784,24 +787,18 @@ function renderBusCard() {
 
   c.innerHTML =
     '<div class="stop-chips">' + chips + '</div>' +
-    '<div class="stop-head"><span class="nm">' + esc(stop.stopName) + '</span>' +
+    '<div class="stop-head"><span class="nm">' + esc(stop.stopName) +
+    (street ? '<span class="stop-street">' + esc(street) + '</span>' : '') + '</span>' +
     '<span class="ds">' + Math.round(stop.distance) + ' μ μακριά</span></div>' +
-    (opp ? '<p class="opp-hint">Απέναντι στάση, αντίθετη κατεύθυνση: <b>' + esc(opp.stopName) + '</b></p>' : '') +
-    dirHtml + body + '<div id="bus-sched"></div>';
+    (opp ? '<p class="opp-hint">Απέναντι στάση, αντίθετη κατεύθυνση: <b>' + esc(opp.stopName) +
+      (streetOf(opp, stopDirection(opp)) ? ' · ' + esc(streetOf(opp, stopDirection(opp))) : '') + '</b></p>' : '') +
+    dirHtml + body;
 
   c.querySelectorAll('.stop-chip').forEach(b => {
     b.addEventListener('click', () => { window.__busSel = +b.dataset.stop; renderBusCard(); });
   });
   bindBusRetry(c);
-
-  const token = (window.__schedToken = (window.__schedToken || 0) + 1);
-  scheduleForStop(stop).then(rows => {
-    if (token !== window.__schedToken) return;
-    const box = document.getElementById('bus-sched');
-    if (box && rows && rows.length) box.innerHTML = renderSchedule(rows);
-  }).catch(() => {});
 }
-
 async function loadOasthLive() {
   const c = $('#oasth-live-content');
   if (!c) return;
@@ -815,7 +812,7 @@ async function loadOasthLive() {
     renderBusCard();
     setStamp('oasth-updated', d.updatedAt || new Date().toISOString(), { fetch: !d.updatedAt });
   } catch (e) {
-    c.innerHTML = busErrorBlock('Σφάλμα σύνδεσης', 'Δεν ήταν δυνατή η λήψη αφίξεων από τον ΟΑΣΘ.', '');
+    c.innerHTML = busStateBlock('err', 'Σφάλμα σύνδεσης', 'Δεν ήταν δυνατή η λήψη αφίξεων.');
     bindBusRetry(c);
   }
 }
@@ -873,11 +870,11 @@ const PHONE_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" s
 function mapLink(lat, lon) {
   if (lat == null || lon == null) return '';
   return '<a href="https://www.google.com/maps/dir/?api=1&destination=' + Number(lat) + ',' + Number(lon) +
-    '" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;font-size:.75rem;color:var(--primary);font-weight:600;text-decoration:none;">Οδηγίες Χάρτη</a>';
+    '" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;font-size:.75rem;color:var(--link);font-weight:600;text-decoration:none;">Οδηγίες Χάρτη</a>';
 }
 function distanceBadge(km) {
   if (km === 9999) return '';
-  return '<span style="background:#E0F2FE;color:#0369A1;padding:4px 10px;border-radius:12px;font-size:.75rem;font-weight:600;white-space:nowrap;">' +
+  return '<span style="background:var(--info-100);color:var(--info-text);padding:4px 10px;border-radius:12px;font-size:.75rem;font-weight:600;white-space:nowrap;">' +
     esc(distText(km)) + '</span>';
 }
 async function loadHealth(type = 'pharmacies') {
@@ -894,18 +891,14 @@ async function loadHealth(type = 'pharmacies') {
       list.forEach(p => { p.distance = getDistance(userLat, userLng, p.lat, p.lon); });
       list.sort((a, b) => a.distance - b.distance);
       list = list.slice(0, 10);
-      if (!list.length) {
-        c.innerHTML = '<div class="empty-state">Δεν βρέθηκαν ανοιχτά εφημερεύοντα φαρμακεία.</div>';
-        return;
-      }
+      if (!list.length) { c.innerHTML = '<div class="empty-state">Δεν βρέθηκαν ανοιχτά εφημερεύοντα φαρμακεία.</div>'; return; }
       c.innerHTML = list.map(p =>
         '<div class="list-item"><div class="list-item-main"><div class="list-item-title">' + esc(p.name) + '</div>' +
         '<div class="list-item-sub">' + esc(p.address || '') + '<br>' + esc(p.hours || '') + '<br>' + mapLink(p.lat, p.lon) + '</div></div>' +
         '<div class="list-item-right" style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">' +
         (p.distance === 9999 ? '<span class="list-item-sub">άγνωστη απόστ.</span>' : distanceBadge(p.distance)) +
-        (p.phone ? '<a href="tel:' + safeTel(p.phone) + '" aria-label="Κλήση" style="color:var(--primary);">' + PHONE_SVG + '</a>' : '') +
-        '</div></div>'
-      ).join('');
+        (p.phone ? '<a href="tel:' + safeTel(p.phone) + '" aria-label="Κλήση" style="color:var(--link);">' + PHONE_SVG + '</a>' : '') +
+        '</div></div>').join('');
     } else {
       const res = await fetch(API_BASE + '/api/hospitals');
       const d = await res.json();
@@ -919,13 +912,10 @@ async function loadHealth(type = 'pharmacies') {
           mapLink(h.lat, h.lon) + '</div></div>' +
           '<div class="list-item-right" style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">' +
           distanceBadge(h.distance) +
-          (h.phone ? '<a href="tel:' + safeTel(h.phone) + '" aria-label="Κλήση" style="color:var(--primary);">' + PHONE_SVG + '</a>' : '') +
-          '</div></div>'
-        ).join('');
+          (h.phone ? '<a href="tel:' + safeTel(h.phone) + '" aria-label="Κλήση" style="color:var(--link);">' + PHONE_SVG + '</a>' : '') +
+          '</div></div>').join('');
     }
-  } catch (e) {
-    c.innerHTML = '<div class="empty-state">Σφάλμα φόρτωσης.</div>';
-  }
+  } catch (e) { c.innerHTML = '<div class="empty-state">Σφάλμα φόρτωσης.</div>'; }
 }
 function initHealthTabs() {
   $$('.tab-mini[data-health]').forEach(b => b.addEventListener('click', () => {
@@ -968,10 +958,7 @@ async function loadAirport(type = 'arrivals') {
     const res = await fetch(API_BASE + '/api/airport', { cache: 'no-store' });
     const d = await res.json();
     const list = type === 'arrivals' ? (d.arrivals || []) : (d.departures || []);
-    if (!list.length) {
-      c.innerHTML = '<div class="empty-state">Δεν υπάρχουν δεδομένα πτήσεων αυτή τη στιγμή.</div>';
-      return;
-    }
+    if (!list.length) { c.innerHTML = '<div class="empty-state">Δεν υπάρχουν δεδομένα πτήσεων αυτή τη στιγμή.</div>'; return; }
     const nowMin = athensNow().minutes;
     const legend = '<div class="fl-legend">' +
       FL_LEGEND.map(x => '<span><i class="status-dot ' + x[0] + '"></i>' + x[1] + '</span>').join('') + '</div>';
@@ -992,9 +979,7 @@ async function loadAirport(type = 'arrivals') {
     ensureStamp('#view-airport .card', 'airport-updated');
     const age = d.updatedAt ? Date.now() - Date.parse(d.updatedAt) : Infinity;
     setStamp('airport-updated', d.updatedAt, { stale: age > 30 * 60 * 1000 });
-  } catch (e) {
-    c.innerHTML = '<div class="empty-state">Σφάλμα φόρτωσης πτήσεων.</div>';
-  }
+  } catch (e) { c.innerHTML = '<div class="empty-state">Σφάλμα φόρτωσης πτήσεων.</div>'; }
 }
 function initFlightTabs() {
   $$('.tab-mini[data-flight]').forEach(b => b.addEventListener('click', () => {
@@ -1008,8 +993,8 @@ function initFlightTabs() {
 
 function showRouteResult(ct, r, label) {
   ct.innerHTML = '<div style="text-align:center;padding:10px 0">' +
-    '<div style="font-size:2rem;font-weight:700;color:var(--primary)">' + r.time_min + ' λεπτά</div>' +
-    '<div style="color:var(--text-muted);margin-top:4px">' + r.distance_km + ' χλμ</div>' +
+    '<div style="font-size:2rem;font-weight:700;color:var(--accent-text)">' + r.time_min + ' λεπτά</div>' +
+    '<div style="color:var(--t-muted);margin-top:4px">' + r.distance_km + ' χλμ</div>' +
     '<div style="margin-top:12px;font-size:.9rem">' + esc(label) + '</div></div>';
 }
 function initRoutes() {
@@ -1017,7 +1002,6 @@ function initRoutes() {
   if (kc) { kc.dataset.name = 'ΚΤΕΛ ΜΑΚΕΔΟΝΙΑΣ'; kc.textContent = 'ΚΤΕΛ Μακεδονίας'; }
   const extra = document.querySelector('.dest-chip[data-name="ΚΤΕΛ ΧΑΛΚΙΔΙΚΗΣ"]');
   if (extra) extra.remove();
-
   const btn = $('#btn-calc-route');
   if (btn) btn.addEventListener('click', async () => {
     const to = $('#route-to').value.trim();
@@ -1048,11 +1032,8 @@ function initRoutes() {
       const r = await rr.json();
       if (!r.success) { ct.innerHTML = '<div class="empty-state">Αδυναμία υπολογισμού διαδρομής.</div>'; return; }
       showRouteResult(ct, r, label);
-    } catch (e) {
-      ct.innerHTML = '<div class="empty-state">Σφάλμα.</div>';
-    }
+    } catch (e) { ct.innerHTML = '<div class="empty-state">Σφάλμα.</div>'; }
   });
-
   $$('.dest-chip').forEach(chip => chip.addEventListener('click', () => {
     const lat = parseFloat(chip.dataset.lat);
     const lng = parseFloat(chip.dataset.lng);
@@ -1074,13 +1055,12 @@ function initRoutes() {
     }
   }));
 }
-
 async function saveWorkAddress() {
   const input = document.getElementById('work-address-input').value;
   const st = document.getElementById('work-address-status');
   if (!input) return;
   st.innerText = 'Αναζήτηση...';
-  st.style.color = 'var(--text-muted)';
+  st.style.color = 'var(--t-muted)';
   try {
     const res = await fetch(API_BASE + '/api/geocode?q=' + encodeURIComponent(input) +
       '&lat=' + userLat + '&lon=' + userLng + '&radius=15000');
@@ -1089,18 +1069,12 @@ async function saveWorkAddress() {
       workLocation = { lat: d.lat, lon: d.lon, address: d.address };
       localStorage.setItem('workLocation', JSON.stringify(workLocation));
       st.innerText = 'Αποθηκεύτηκε!';
-      st.style.color = 'var(--green)';
+      st.style.color = 'var(--good-text)';
       document.getElementById('work-address-input').value = d.address;
       document.getElementById('work-route-card').hidden = false;
       fetchWorkRoute();
-    } else {
-      st.innerText = 'Δεν βρέθηκε. Δοκιμάστε ξανά.';
-      st.style.color = 'var(--red)';
-    }
-  } catch (e) {
-    st.innerText = 'Σφάλμα δικτύου.';
-    st.style.color = 'var(--red)';
-  }
+    } else { st.innerText = 'Δεν βρέθηκε. Δοκιμάστε ξανά.'; st.style.color = 'var(--bad-text)'; }
+  } catch (e) { st.innerText = 'Σφάλμα δικτύου.'; st.style.color = 'var(--bad-text)'; }
 }
 async function fetchWorkRoute() {
   const ct = document.getElementById('work-route-content');
@@ -1112,15 +1086,11 @@ async function fetchWorkRoute() {
       '&endLat=' + workLocation.lat + '&endLng=' + workLocation.lon);
     const d = await res.json();
     if (d.success) {
-      ct.innerHTML = '<div style="font-size:2rem;font-weight:700;color:var(--primary);">' + d.time_min + ' λεπτά</div>' +
-        '<div style="font-size:.9rem;color:var(--text-muted);margin-top:4px;">' + esc(d.distance_km) + ' χλμ • ' +
+      ct.innerHTML = '<div style="font-size:2rem;font-weight:700;color:var(--accent-text);">' + d.time_min + ' λεπτά</div>' +
+        '<div style="font-size:.9rem;color:var(--t-muted);margin-top:4px;">' + esc(d.distance_km) + ' χλμ • ' +
         esc(String(workLocation.address || '').split(',')[0]) + '</div>';
-    } else {
-      ct.innerHTML = '<p class="helper-text">Αδυναμία υπολογισμού.</p>';
-    }
-  } catch (e) {
-    ct.innerHTML = '<p class="helper-text">Σφάλμα.</p>';
-  }
+    } else ct.innerHTML = '<p class="helper-text">Αδυναμία υπολογισμού.</p>';
+  } catch (e) { ct.innerHTML = '<p class="helper-text">Σφάλμα.</p>'; }
 }
 
 /* ----------------------------------------------------- notifications */
@@ -1130,58 +1100,45 @@ function closeNotifications(e) {
   const m = document.getElementById('notifications-modal');
   if (m) m.classList.add('hidden');
 }
+function notifHtml() {
+  const alerts = window.__alerts || [];
+  const incidents = window.__incidents || [];
+  let html = '';
+  if (alerts.length) {
+    html += '<h3 class="section-title" style="margin-top:0">Σημαντικές ανακοινώσεις</h3><ul class="eq-list" style="margin-bottom:18px">';
+    alerts.forEach(a => {
+      html += '<li><div class="eq-info"><strong>' + txt(a.title) + '</strong><br><small>' +
+        esc(a.source || '') + (a.published_at ? ' · ' + esc(formatWhen(a.published_at)) : '') + '</small>' +
+        (a.url ? '<br><a class="inline-link" href="' + safeUrl(a.url) + '" target="_blank" rel="noopener">Άνοιγμα</a>' : '') +
+        '</div></li>';
+    });
+    html += '</ul>';
+  }
+  if (incidents.length) {
+    html += '<h3 class="section-title">Τροχαία στην περιοχή</h3><ul class="eq-list">';
+    incidents.forEach(i => {
+      html += '<li><div class="eq-info"><strong>' + txt(i.title) + '</strong><br><small>' +
+        esc(formatWhen(i.published_at)) + '</small>' +
+        (i.url ? '<br><a class="inline-link" href="' + safeUrl(i.url) + '" target="_blank" rel="noopener">Άνοιγμα</a>' : '') +
+        '</div></li>';
+    });
+    html += '</ul>';
+  }
+  return html || '<div class="empty-state">Δεν υπάρχουν ενεργές ειδοποιήσεις.</div>';
+}
+function syncBadge() {
+  const n = (window.__alerts || []).length + (window.__incidents || []).length;
+  const badge = $('#notif-badge');
+  if (badge) badge.hidden = n === 0;
+}
 async function openNotifications() {
   const modal = document.getElementById('notifications-modal');
   const ct = document.getElementById('notifications-content');
   if (!modal || !ct) return;
   modal.classList.remove('hidden');
-  ct.innerHTML = '<p class="loading-text">Φόρτωση ειδοποιήσεων...</p>';
-  try {
-    const [ir, ar, er] = await Promise.all([
-      fetch(API_BASE + '/api/traffic/incidents').catch(() => null),
-      fetch(API_BASE + '/api/alerts').catch(() => null),
-      fetch(API_BASE + '/api/earthquakes').catch(() => null)
-    ]);
-    let html = '';
-    if (ar && ar.ok) {
-      const d = await ar.json();
-      if (d.alerts && d.alerts.length) {
-        html += '<h3 class="section-title" style="margin-top:0">Έκτακτα Δελτία</h3><ul class="eq-list" style="margin-bottom:20px">';
-        d.alerts.forEach(a => { html += '<li><div class="eq-info"><strong>' + txt(a.title) + '</strong></div></li>'; });
-        html += '</ul>';
-      }
-    }
-    if (ir && ir.ok) {
-      const d = await ir.json();
-      if (d.incidents && d.incidents.length) {
-        html += '<h3 class="section-title">Τροχαία</h3><ul class="eq-list" style="margin-bottom:20px">';
-        d.incidents.forEach(i => {
-          html += '<li><div class="eq-info"><strong>' + txt(i.title) + '</strong><br><small>' +
-            formatTime(i.published_at) + '</small></div></li>';
-        });
-        html += '</ul>';
-      }
-    }
-    if (er && er.ok) {
-      const d = await er.json();
-      if (d.features && d.features.length) {
-        html += '<h3 class="section-title">Πρόσφατοι Σεισμοί</h3><ul class="eq-list">';
-        d.features.forEach(f => {
-          const m = f.properties.mag || 0;
-          const p = f.properties.place || 'Άγνωστη περιοχή';
-          const t = new Date(f.properties.time).toLocaleString('el-GR',
-            { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-          html += '<li><div class="eq-info"><strong>' + esc(p) + '</strong><br><small>' + esc(t) +
-            (f.properties.distance_km != null ? ' · ~' + Number(f.properties.distance_km) + ' χλμ από την Καλαμαριά' : '') +
-            '</small></div><div class="eq-mag ' + (m >= 5 ? 'high' : 'warn') + '">' + m.toFixed(1) + ' R</div></li>';
-        });
-        html += '</ul>';
-      }
-    }
-    ct.innerHTML = html || '<div class="empty-state">Δεν υπάρχουν πρόσφατες ειδοποιήσεις.</div>';
-  } catch (e) {
-    ct.innerHTML = '<div class="empty-state">Σφάλμα κατά τη φόρτωση.</div>';
-  }
+  ct.innerHTML = notifHtml();
+  await loadNotices();
+  ct.innerHTML = notifHtml();
 }
 
 /* ------------------------------------------------------- «Τώρα» card */
@@ -1194,10 +1151,8 @@ function renderNow() {
   const slot = M.slot(t.minutes);
   const slotLabel = { morning: 'Πρωί', noon: 'Μεσημέρι', evening: 'Απόγευμα', night: 'Νύχτα' }[slot];
   const rows = [];
-
   const d = M.describe(M.status(t.day, t.minutes));
   rows.push({ k: 'Μετρό', v: d.headline + ', ' + d.short, tone: d.tone });
-
   const te = $('#traffic-level-text');
   const tr = te ? te.textContent.trim() : '';
   if (tr && tr !== '—' && tr !== 'Μη διαθέσιμο') {
@@ -1206,26 +1161,19 @@ function renderNow() {
   }
   const temp = ($('#weather-temp') ? $('#weather-temp').textContent : '').trim();
   const wt = ($('#weather-text') ? $('#weather-text').textContent : '').trim();
-  if (temp && !temp.startsWith('--') && wt && !/Φόρτωση|Μη διαθέσιμο/.test(wt)) {
-    rows.push({ k: 'Καιρός', v: temp + ' · ' + wt, tone: '' });
-  }
+  if (temp && !temp.startsWith('--') && wt && !/Φόρτωση|Μη διαθέσιμο/.test(wt)) rows.push({ k: 'Καιρός', v: temp + ' · ' + wt, tone: '' });
   if (slot === 'night') rows.push({ k: 'Εφημερίες', v: 'Φαρμακεία και νοσοκομεία που εφημερεύουν απόψε', tone: '' });
   if (window.__userInside === false) rows.push({ k: 'Θέση', v: 'Βρίσκεσαι εκτός Καλαμαριάς', tone: '' });
-
   list.innerHTML = rows.map(r =>
-    '<li><span class="k">' + esc(r.k) + '</span><span class="v ' + esc(r.tone || '') + '">' + esc(r.v) + '</span></li>'
-  ).join('');
-
+    '<li><span class="k">' + esc(r.k) + '</span><span class="v ' + esc(r.tone || '') + '">' + esc(r.v) + '</span></li>').join('');
   const lb = $('#now-label');
   if (lb) lb.textContent = slotLabel + ' · ' + M.fmt(t.minutes);
-
   const acts = {
     night: [['Εφημερεύοντα φαρμακεία', 'health', ''], ['Νοσοκομεία', 'health', 'hospitals'], ['Έκτακτη ανάγκη', '', 'emergency']],
     morning: [['Μετρό', 'metro', ''], ['Λεωφορεία', 'transit', '']],
     noon: [['Φαρμακείο τώρα', 'health', ''], ['Λεωφορεία', 'transit', '']],
     evening: [['Φαρμακείο τώρα', 'health', ''], ['Μετρό', 'metro', '']]
   }[slot];
-
   const ac = $('#now-actions');
   if (ac) ac.innerHTML = acts.map((a, i) => {
     const cls = 'now-action' + (i === 0 ? '' : ' secondary');
@@ -1234,7 +1182,6 @@ function renderNow() {
       (a[2] ? ' data-health="' + esc(a[2]) + '"' : '') + '>' + esc(a[0]) + '</button>';
   }).join('');
 }
-
 function renderMetroView() {
   const M = window.KalamariaMetro;
   if (!M) return;
@@ -1258,24 +1205,61 @@ function renderMetroView() {
     '<p><a class="inline-link" href="' + esc(M.OFFICIAL_URL) + '" target="_blank" rel="noopener">Επίσημη ενημέρωση Μετρό Θεσσαλονίκης</a></p>';
 }
 
-/* ------------------------------------------- banner: κίνηση & ΜΜΜ */
+/* ------------------------- banner κίνησης + έντονη ειδοποίηση ------------------------- */
 
 const ICO_ROAD = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 17h14M6 17l1.5-5h9L18 17M8 12l1-3h6l1 3"/><circle cx="8" cy="19" r="1.4"/><circle cx="16" cy="19" r="1.4"/></svg>';
 const ICO_TRANSIT = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l2-4M15 21l-2-4"/><circle cx="9" cy="14" r=".8"/><circle cx="15" cy="14" r=".8"/></svg>';
 const ICO_OK = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>';
+const ICO_ALERT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 9v5M12 17.5v.5"/></svg>';
 const ICO_REFRESH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>';
 
+const BOARD_BAD = ['ναοσ', 'ναου', 'ναων', 'εκκλησια', 'εκκλησιασ', 'κωνσταντινουπολ', 'τραμπ',
+  'αποφυλακι', 'κρατουμεν', 'κουβα', 'βραβει', 'συναυλια', 'υπερπανσελην', 'εκθεση', 'βιβλι',
+  'τροφιμ', 'αιμοδοσι', 'γιορτιν', 'εξοδοι', 'ποδοσφαιρ', 'μπασκετ', 'ολυμπιακ', 'παοκ', 'αεκ', 'σεισμ'];
+function boardRelevant(it) {
+  const t = normGr(it.title || '');
+  return !BOARD_BAD.some(b => t.includes(b));
+}
+function ensureCriticalSlot() {
+  let slot = document.getElementById('critical-slot');
+  if (slot) return slot;
+  const home = document.getElementById('view-home');
+  if (!home) return null;
+  slot = document.createElement('div');
+  slot.id = 'critical-slot';
+  home.insertBefore(slot, home.firstChild);
+  return slot;
+}
+function renderCritical() {
+  const slot = ensureCriticalSlot();
+  if (!slot) return;
+  const items = window.__alerts || [];
+  if (!items.length) { slot.innerHTML = ''; slot.hidden = true; return; }
+  slot.hidden = false;
+  slot.innerHTML = items.slice(0, 2).map(a => {
+    const lvl = a.level === 'warning' ? ' warn' : '';
+    const tag = a.level === 'warning' ? 'ΠΡΟΣΟΧΗ' : 'ΕΚΤΑΚΤΟ';
+    const title = a.url
+      ? '<a href="' + safeUrl(a.url) + '" target="_blank" rel="noopener">' + txt(a.title) + '</a>'
+      : txt(a.title);
+    return '<div class="ka-critical' + lvl + '"><span class="kc-ico">' + ICO_ALERT + '</span>' +
+      '<div class="kc-body"><div class="kc-tag">' + tag + '</div>' +
+      '<div class="kc-title">' + title + '</div>' +
+      '<div class="kc-meta">' + esc(a.source || '') +
+      (a.published_at ? ' · ' + esc(formatWhen(a.published_at)) : '') + '</div></div></div>';
+  }).join('');
+}
 async function loadNotices() {
   const now = Date.now();
-  let manual = [];
+  let manual = [], criticalManual = [];
   try {
     const res = await fetch('notices.json', { cache: 'no-store' });
     if (res.ok) {
       const items = (await res.json()).notices || [];
-      manual = items.filter(n => n && n.text &&
-        (n.category === 'traffic' || n.category === 'transit') &&
-        (!n.from || now >= Date.parse(n.from)) &&
-        (!n.to || now <= Date.parse(n.to)));
+      const live = items.filter(n => n && n.text &&
+        (!n.from || now >= Date.parse(n.from)) && (!n.to || now <= Date.parse(n.to)));
+      criticalManual = live.filter(n => n.level === 'critical');
+      manual = live.filter(n => n.category === 'traffic' || n.category === 'transit');
     }
   } catch (e) { /* χωρίς χειροκίνητες σημειώσεις */ }
 
@@ -1286,12 +1270,34 @@ async function loadNotices() {
       const d = await res.json();
       if (d.success) board = { road: d.road || [], transit: d.transit || [], updatedAt: d.updatedAt || null };
     }
-  } catch (e) { /* κρατάμε κενό board */ }
+  } catch (e) { /* κενό board */ }
 
+  let alerts = [];
+  try {
+    const res = await fetch(API_BASE + '/api/alerts', { cache: 'no-store' });
+    if (res.ok) {
+      const d = await res.json();
+      alerts = (d.alerts || []).filter(boardRelevant);
+    }
+  } catch (e) { /* καμία ανακοίνωση */ }
+
+  let incidents = [];
+  try {
+    const res = await fetch(API_BASE + '/api/traffic/incidents', { cache: 'no-store' });
+    if (res.ok) { const d = await res.json(); incidents = d.incidents || []; }
+  } catch (e) { /* κανένα τροχαίο */ }
+
+  window.__alerts = criticalManual.map(n => ({
+    title: n.text, url: n.url || null, published_at: n.from || null,
+    source: n.source || 'Επίσημη ανακοίνωση', level: 'critical'
+  })).concat(alerts);
+  window.__incidents = incidents;
   window.__board = { manual, board };
-  renderNotices();
-}
 
+  renderCritical();
+  renderNotices();
+  syncBadge();
+}
 function renderNotices() {
   const { manual = [], board = { road: [], transit: [] } } = window.__board || {};
   const items = [];
@@ -1299,14 +1305,15 @@ function renderNotices() {
     kind: n.category === 'transit' ? 'transit' : 'road',
     title: n.text, url: null, when: n.from || null, source: n.source || 'Επίσημη ανακοίνωση'
   }));
-  (board.transit || []).forEach(t => items.push({ kind: 'transit', title: t.title, url: t.url, when: t.published_at, source: t.source || 'rthess.gr' }));
-  (board.road || []).forEach(t => items.push({ kind: 'road', title: t.title, url: t.url, when: t.published_at, source: t.source || 'rthess.gr' }));
+  (board.transit || []).filter(boardRelevant).forEach(t =>
+    items.push({ kind: 'transit', title: t.title, url: t.url, when: t.published_at, source: t.source || 'rthess.gr' }));
+  (board.road || []).filter(boardRelevant).forEach(t =>
+    items.push({ kind: 'road', title: t.title, url: t.url, when: t.published_at, source: t.source || 'rthess.gr' }));
   items.sort((a, b) => (Date.parse(b.when) || 0) - (Date.parse(a.when) || 0));
 
   const LIMIT = 4;
   const head = '<div class="board-head"><h3>' + ICO_ROAD + ' Κίνηση &amp; Μεταφορές — Θεσσαλονίκη</h3>' +
     '<button class="refresh-btn" data-action="board-refresh" aria-label="Ανανέωση">' + ICO_REFRESH + '</button></div>';
-
   let body;
   if (!items.length) {
     body = '<div class="board-clear">' + ICO_OK + ' Δεν υπάρχουν ενεργά συμβάντα κίνησης ή μεταφορών αυτή τη στιγμή.</div>';
@@ -1320,23 +1327,14 @@ function renderNotices() {
         ? '<a href="' + safeUrl(it.url) + '" target="_blank" rel="noopener">' + txt(it.title) + '</a>'
         : txt(it.title)) + '</div>' +
       '<div class="board-meta">' + esc(it.source) + (it.when ? ' · ' + esc(formatWhen(it.when)) : '') + '</div>' +
-      '</div></div>'
-    ).join('');
-    if (items.length > LIMIT) {
-      body += '<button class="board-more" data-action="board-more">Περισσότερα (' + (items.length - LIMIT) + ')</button>';
-    }
+      '</div></div>').join('');
+    if (items.length > LIMIT) body += '<button class="board-more" data-action="board-more">Περισσότερα (' + (items.length - LIMIT) + ')</button>';
   }
-
   const stamp = board.updatedAt
     ? '<div class="board-sub" style="margin-top:8px">Ενημέρωση: ' + esc(formatWhen(board.updatedAt)) +
-      ' · μόνο ό,τι επηρεάζει κυκλοφορία &amp; ΜΜΜ</div>'
-    : '';
-
+      ' · μόνο ό,τι επηρεάζει κυκλοφορία &amp; ΜΜΜ</div>' : '';
   const html = '<section class="card board-card">' + head + body + stamp + '</section>';
   $$('.notice-slot').forEach(el => { el.innerHTML = html; el.hidden = false; });
-
-  const badge = $('#notif-badge');
-  if (badge) badge.hidden = items.length === 0;
 }
 
 /* -------------------------------------------------- navigation / init */
@@ -1348,7 +1346,6 @@ function showView(v, opts = {}) {
   if (target) target.classList.add('active');
   const nav = $('.nav-item[data-view="' + v + '"]');
   if (nav) nav.classList.add('active');
-
   if (v === 'transit') loadOasthLive();
   if (v === 'news') loadNews();
   if (v === 'health') {
@@ -1406,7 +1403,6 @@ function initQuickActions() {
     const n = e.target.closest('.now-action[data-view]');
     if (n) showView(n.dataset.view, { health: n.dataset.health });
   });
-
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') { setGreeting(); renderNow(); loadNotices(); }
   });
@@ -1432,6 +1428,10 @@ function initPWA() {
 
 document.addEventListener('DOMContentLoaded', async () => {
   injectAppStyles();
+  installHeaderLogo();
+  installIcons();
+  installBrandCard();
+  showSplash();
   setGreeting();
   initNavigation();
   initHealthTabs();
@@ -1441,16 +1441,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   initQuickActions();
   renderNow();
   loadNotices();
-
   $$('.qa-btn[data-view="transit"], .qa-btn[data-view="metro"]').forEach(b => b.remove());
-
   if (workLocation) {
     const card = document.getElementById('work-route-card');
     if (card) card.hidden = false;
     const inp = document.getElementById('work-address-input');
     if (inp) inp.value = workLocation.address || '';
   }
-
   const rt = $('#btn-refresh-traffic');
   if (rt) rt.addEventListener('click', loadTrafficHome);
   const ro = $('#btn-refresh-oasth');
@@ -1459,9 +1456,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (ar) ar.addEventListener('click', () => showView('routes'));
   const nb = $('#btn-notifications');
   if (nb) nb.addEventListener('click', openNotifications);
-
   try { await getLocation({ address: false }); } catch (e) { /* προεπιλεγμένο κέντρο */ }
-
   loadWeather();
   loadTrafficHome();
   fetchWorkRoute();
