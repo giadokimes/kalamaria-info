@@ -1,15 +1,20 @@
 /**
- * Καλαμαριά-info — Frontend v2.1
+ * Καλαμαριά-info — Frontend v2.2
  *
- * Ταυτότητα Δήμου: κύριο #A10009, βαθύ #6E0006, χρυσό #C08A1C.
- * Λογότυπα: logo-kalamaria.png (κεφαλίδα/favicon), logo-kalamaria-512.png (splash/ταυτότητα).
- * Σεισμοί: καταργήθηκαν παντού.
- * Έντονη ειδοποίηση μόνο για σοβαρό συμβάν (Πολιτική Προστασία / 112 / απαγόρευση).
- * Κουκίδα: μετρά ακριβώς όσα δείχνει το modal.
- * Ιερά Μητρόπολη: διάκριση πυλώνα ανά κατεύθυνση (Χηλής / Κερασούντος).
+ * Χρώμα: το κόκκινο του Δήμου (#A10009) εμφανίζεται ΜΟΝΟ στην κορυφή
+ * (header, πλακάκι λογότυπου, μπάρα ΕΚΤΑΚΤΟ). Όλο το υπόλοιπο UI είναι
+ * ουδέτερο, με διαχωρισμό επιφανειών μέσω φωτεινότητας — όχι απόχρωσης.
  *
- * ΑΜΕΤΑΒΛΗΤΑ: κανένα endpoint ή παράμετρος live δεν αλλάζει.
- * Το lines-modal.js μένει ανεξάρτητο (.line-badge / .sl-chip παραμένουν clickable).
+ * Διορθώσεις εμπειρίας:
+ *  - Οι ζωντανές αφίξεις μπαίνουν πάνω από τη δίπλωση (chips σε μία γραμμή).
+ *  - Δρόμος ανά πυλώνα (Χηλής / Κερασούντος) όπου η κατεύθυνση είναι γνωστή.
+ *  - Η κουκίδα μετρά και τα συμβάντα κίνησης, όχι μόνο το modal.
+ *  - Η κάρτα «Τώρα» διαβάζει κοινό state, όχι το DOM άλλων καρτών.
+ *  - Η οθόνη «Νέα» δεν μένει άδεια όταν η πηγή σιωπά.
+ *  - Ώρες 24h παντού, σωστά κατώφλια χαιρετισμού, padding κάτω από το nav.
+ *
+ * ΑΜΕΤΑΒΛΗΤΑ: κανένα endpoint/παράμετρος live δεν αλλάζει.
+ * Το lines-modal.js μένει ανεξάρτητο (.line-badge / .sl-chip clickable).
  */
 
 const API_BASE = 'https://kalamaria-api.sinoriakos.workers.dev';
@@ -17,7 +22,9 @@ const LOGO_SMALL = 'logo-kalamaria.png';
 const LOGO_LARGE = 'logo-kalamaria-512.png';
 const OSETH_URL = 'https://oseth.com.gr/';
 const KALAMARIA_URL = 'https://kalamaria.gr';
-const APP_VERSION = '2.1';
+const APP_VERSION = '2.2';
+
+window.__now = { traffic: null, weather: null };
 
 /* ------------------------------------------------------------------ utils */
 
@@ -44,6 +51,9 @@ function normGr(s) {
 }
 function $(s) { return document.querySelector(s); }
 function $$(s) { return document.querySelectorAll(s); }
+function hhmm(d) {
+  return d.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false });
+}
 
 function athensParts() {
   const p = new Intl.DateTimeFormat('en-GB', {
@@ -54,21 +64,19 @@ function athensParts() {
   const days = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
   const hour = parseInt(g('hour'), 10) % 24;
   const minute = parseInt(g('minute'), 10);
-  return { day: days[g('weekday')], minutes: hour * 60 + minute, ymd: g('year') + g('month') + g('day') };
+  return { day: days[g('weekday')], minutes: hour * 60 + minute, hour: hour };
 }
 function athensNow() { const a = athensParts(); return { day: a.day, minutes: a.minutes }; }
 function formatTime(d) {
   if (!d) return '—';
-  try { return new Date(d).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' }); }
-  catch (e) { return '—'; }
+  try { return hhmm(new Date(d)); } catch (e) { return '—'; }
 }
 function formatWhen(d) {
   if (!d) return '';
   const x = new Date(d);
   if (isNaN(x)) return '';
   const same = x.toDateString() === new Date().toDateString();
-  const time = x.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' });
-  return same ? time : x.toLocaleDateString('el-GR', { day: '2-digit', month: '2-digit' }) + ' ' + time;
+  return same ? hhmm(x) : x.toLocaleDateString('el-GR', { day: '2-digit', month: '2-digit' }) + ' ' + hhmm(x);
 }
 function ensureStamp(parentSel, id) {
   let el = document.getElementById(id);
@@ -86,8 +94,7 @@ function setStamp(id, dateLike, opts = {}) {
   if (!el) return;
   const d = new Date(dateLike);
   if (!dateLike || isNaN(d)) { el.textContent = '—'; el.classList.remove('stale'); return; }
-  const hhmm = d.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' });
-  el.textContent = (opts.stale ? 'παλαιό · ' : '') + (opts.fetch ? 'λήψη ' : 'ενημ. ') + hhmm;
+  el.textContent = (opts.stale ? 'παλαιό · ' : '') + (opts.fetch ? 'λήψη ' : 'ενημ. ') + hhmm(d);
   el.classList.toggle('stale', !!opts.stale);
 }
 function getDistance(lat1, lon1, lat2, lon2) {
@@ -103,6 +110,10 @@ function distText(km) {
   if (km === 9999) return 'άγνωστη απόστ.';
   return km < 1 ? Math.round(km * 1000) + ' μ.' : km.toFixed(1) + ' χλμ.';
 }
+function shortName(s, n) {
+  const t = String(s || '');
+  return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t;
+}
 
 let userLat = 40.5816;
 let userLng = 22.9517;
@@ -113,250 +124,302 @@ try { workLocation = JSON.parse(localStorage.getItem('workLocation')) || null; }
 /* --------------------------------------------------------- design layer */
 
 function injectAppStyles() {
-  if (document.getElementById('app-styles-21')) return;
+  if (document.getElementById('app-styles-22')) return;
   const s = document.createElement('style');
-  s.id = 'app-styles-21';
+  s.id = 'app-styles-22';
   s.textContent = `
 :root{
-  --sea-950:#2B0002; --sea-900:#4A0004; --sea-800:#6E0006; --sea-700:#8A0008;
-  --sea-600:#A10009; --sea-500:#C21A22; --sea-400:#D9535A; --sea-200:#F0B9BC; --sea-100:#FBE9EA;
-  --brass-700:#8A6210; --brass-600:#A8781A; --brass-500:#C08A1C; --brass-400:#E8B54A; --brass-100:#FAEFD5;
-  --aegean-600:#0E6BA8; --aegean-500:#1273B8; --aegean-100:#DCEBF7;
-  --ok-600:#178A5B; --ok-100:#DCF2E6;
-  --warn-600:#B0700F; --warn-100:#FBEED3;
-  --danger-600:#E23D18; --danger-700:#C22F0F; --danger-100:#FDE6E1;
-  --info-600:#0E6BA8; --info-100:#DCEBF7;
-  --bg:#F7F2EF; --surface:#FFFFFF; --surface-2:#F2E8E5; --sand:#F5EBE1;
-  --t-strong:#241318; --t-body:#4A3238; --t-muted:#7A6167;
-  --accent-text:#8A0008; --accent-2:#0E6BA8; --temp:#6E0006; --brass-text:#8A6210;
-  --good-text:#178A5B; --warn-text:#B0700F; --bad-text:#C22F0F; --info-text:#0E6BA8;
-  --icon:#8A0008; --link:#8A0008; --primary:#A10009;
-  --line:rgba(161,0,9,.16); --line-strong:rgba(161,0,9,.32);
-  --overlay:rgba(255,252,251,.92); --scrim:rgba(43,0,2,.58);
-  --chip-bg:#FBE9EA; --chip-text:#6E0006;
-  --shadow-1:0 1px 2px rgba(43,0,2,.08),0 6px 18px rgba(43,0,2,.10);
-  --shadow-2:0 2px 6px rgba(43,0,2,.14),0 18px 44px rgba(43,0,2,.18);
-  --ring:0 0 0 3px rgba(232,181,74,.55);
-  --grad-sea:linear-gradient(135deg,#4A0004 0%,#6E0006 44%,#A10009 100%);
-  --grad-brass:linear-gradient(135deg,#E8B54A 0%,#C08A1C 58%,#8A6210 100%);
-  --grad-card:linear-gradient(160deg,#FFFFFF 0%,#FFFFFF 62%,#F7EFEC 100%);
-  --grad-now:linear-gradient(150deg,#4A0004 0%,#6E0006 50%,#A10009 100%);
-  --scroll-track:#F2E8E5; --scroll-thumb:#A10009; --scroll-thumb-hover:#C08A1C;
-  --ka-red:#A10009; --ka-red-deep:#4A0004; --ka-gold:#E8B54A; --ka-gold-deep:#C08A1C;
+  /* Ουδέτερη βάση — η ιεραρχία γίνεται με φωτεινότητα */
+  --bg:#F4F4F3; --surface:#FFFFFF; --surface-2:#EBECEE; --surface-3:#E1E3E6;
+  --t-strong:#15171C; --t-body:#3A3F47; --t-muted:#6B7280;
+  --line:rgba(20,22,28,.12); --line-strong:rgba(20,22,28,.24);
+  --overlay:rgba(255,255,255,.94); --scrim:rgba(16,18,22,.55);
+  --ink:#15171C; --on-ink:#FFFFFF;
+
+  /* Σημασιολογικά — μικρές επιφάνειες, καθαρά διακριτά */
+  --info:#0E6BA8; --info-bg:#E3EFF9;
+  --ok:#12794F; --ok-bg:#E1F3EA;
+  --warn:#96600C; --warn-bg:#FAEEDA;
+  --bad:#C62828; --bad-bg:#FBE7E7;
+  --gold:#A8781A; --gold-bg:#F7EEDB;
+
+  /* Κόκκινο Δήμου: ΜΟΝΟ κορυφή / λογότυπο / ΕΚΤΑΚΤΟ */
+  --muni:#A10009; --muni-deep:#4A0004; --muni-mid:#6E0006;
+  --grad-top:linear-gradient(135deg,#4A0004 0%,#6E0006 45%,#A10009 100%);
+  --grad-alarm:linear-gradient(150deg,#8A0008,#4A0004);
+
+  /* Ουδέτερα gradients για επιφάνειες */
+  --grad-card:linear-gradient(165deg,#FFFFFF 0%,#FFFFFF 58%,#F2F3F4 100%);
+  --grad-hero:linear-gradient(150deg,#1B1E24 0%,#23272E 55%,#2C313A 100%);
+  --grad-ink:linear-gradient(135deg,#15171C,#2C313A);
+
+  --shadow-1:0 1px 2px rgba(16,18,22,.07),0 4px 14px rgba(16,18,22,.08);
+  --shadow-2:0 2px 6px rgba(16,18,22,.12),0 16px 40px rgba(16,18,22,.14);
+  --ring:0 0 0 3px rgba(14,107,168,.35);
+
+  --scroll-track:#E4E5E8; --scroll-thumb:#B4B8BE; --scroll-thumb-hover:#8A9099;
+
+  /* Συμβατότητα με υπάρχοντα ονόματα του style.css */
+  --sea-950:#15171C; --sea-900:#1B1E24; --sea-800:#23272E; --sea-700:#2C313A;
+  --sea-600:#3A3F47; --sea-400:#6B7280; --sea-200:#C9CCD1; --sea-100:#EBECEE;
+  --brass-700:#8A6210; --brass-600:#A8781A; --brass-500:#C08A1C; --brass-400:#E0B457; --brass-100:#F7EEDB;
+  --aegean-600:#0E6BA8; --aegean-500:#1273B8; --aegean-100:#E3EFF9;
+  --ok-600:#12794F; --ok-100:#E1F3EA;
+  --warn-600:#96600C; --warn-100:#FAEEDA;
+  --danger-600:#C62828; --danger-700:#A31F1F; --danger-100:#FBE7E7;
+  --info-600:#0E6BA8; --info-100:#E3EFF9;
+  --sand:#F0EFEC;
+  --accent-text:#15171C; --accent-2:#0E6BA8; --temp:#15171C; --brass-text:#8A6210;
+  --good-text:#12794F; --warn-text:#96600C; --bad-text:#C62828; --info-text:#0E6BA8;
+  --icon:#3A3F47; --link:#0E6BA8; --primary:#15171C;
+  --chip-bg:#EBECEE; --chip-text:#3A3F47;
+  --grad-sea:var(--grad-ink); --grad-brass:linear-gradient(135deg,#E0B457,#C08A1C 60%,#A8781A);
+  --grad-now:var(--grad-hero);
+
   --ka-ink:var(--t-strong); --ka-body:var(--t-body); --ka-mut:var(--t-muted);
   --ka-surf:var(--surface); --ka-surf2:var(--surface-2);
   --ka-line:var(--line); --ka-line2:var(--line-strong);
-  --ka-ok:#178A5B; --ka-warn:#B0700F; --ka-bad:#C22F0F; --ka-info:#0E6BA8;
+  --ka-ok:var(--ok); --ka-warn:var(--warn); --ka-bad:var(--bad); --ka-info:var(--info);
+  --ka-gold:var(--gold); --ka-gold-deep:#8A6210; --ka-red:var(--muni);
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){
   :root{
-    --bg:#170A0D; --surface:#211014; --surface-2:#2C171C; --sand:#2A1D14;
-    --t-strong:#F8EDEE; --t-body:#E2CFD3; --t-muted:#B69CA2;
-    --accent-text:#F2AEB4; --accent-2:#7CC4F0; --temp:#F8EDEE; --brass-text:#E8B54A;
-    --good-text:#6FDCA8; --warn-text:#F0C060; --bad-text:#FF9C8A; --info-text:#7CC4F0;
-    --icon:#F2AEB4; --link:#F2AEB4; --primary:#F2AEB4;
-    --line:rgba(240,185,188,.20); --line-strong:rgba(240,185,188,.36);
-    --overlay:rgba(33,16,20,.93); --scrim:rgba(0,0,0,.70);
-    --chip-bg:#3A1620; --chip-text:#F5CDD2;
-    --sea-100:#3A1620; --sea-200:#7A2333; --brass-100:#3A2C12; --aegean-100:#10314A;
-    --ok-100:#10352A; --warn-100:#3A2C12; --danger-100:#3E1A12; --info-100:#10314A;
-    --shadow-1:0 1px 2px rgba(0,0,0,.55),0 8px 22px rgba(0,0,0,.45);
-    --shadow-2:0 2px 8px rgba(0,0,0,.6),0 18px 44px rgba(0,0,0,.55);
-    --grad-card:linear-gradient(160deg,#211014 0%,#211014 60%,#2C171C 100%);
-    --grad-now:linear-gradient(150deg,#380003 0%,#5C0005 50%,#8A0008 100%);
-    --scroll-track:#241318; --scroll-thumb:#8A0008; --scroll-thumb-hover:#C08A1C;
-    --ka-red:#F2AEB4; --ka-red-deep:#380003; --ka-gold:#E8B54A; --ka-gold-deep:#C08A1C;
-    --ka-ok:#6FDCA8; --ka-warn:#F0C060; --ka-bad:#FF9C8A; --ka-info:#7CC4F0;
+    --bg:#121316; --surface:#1A1C20; --surface-2:#23262B; --surface-3:#2C3037;
+    --t-strong:#F3F4F6; --t-body:#D6D9DE; --t-muted:#A5ABB4;
+    --line:rgba(255,255,255,.13); --line-strong:rgba(255,255,255,.26);
+    --overlay:rgba(26,28,32,.95); --scrim:rgba(0,0,0,.68);
+    --ink:#F3F4F6; --on-ink:#15171C;
+    --info:#79C0EE; --info-bg:#122C3F;
+    --ok:#63D6A0; --ok-bg:#10322A;
+    --warn:#EFC069; --warn-bg:#33280F;
+    --bad:#FF9A93; --bad-bg:#3A1A1A;
+    --gold:#E0B457; --gold-bg:#33280F;
+    --grad-card:linear-gradient(165deg,#1A1C20 0%,#1A1C20 58%,#23262B 100%);
+    --grad-hero:linear-gradient(150deg,#1E2127 0%,#262A31 55%,#2F343C 100%);
+    --grad-ink:linear-gradient(135deg,#F3F4F6,#D6D9DE);
+    --shadow-1:0 1px 2px rgba(0,0,0,.5),0 6px 18px rgba(0,0,0,.4);
+    --shadow-2:0 2px 8px rgba(0,0,0,.55),0 18px 44px rgba(0,0,0,.5);
+    --scroll-track:#1E2126; --scroll-thumb:#454B54; --scroll-thumb-hover:#5E656F;
+    --sea-100:#23262B; --sea-200:#3A3F47; --brass-100:#33280F; --aegean-100:#122C3F;
+    --ok-100:#10322A; --warn-100:#33280F; --danger-100:#3A1A1A; --info-100:#122C3F;
+    --sand:#20232A;
+    --accent-text:#F3F4F6; --accent-2:#79C0EE; --temp:#F3F4F6; --brass-text:#E0B457;
+    --good-text:#63D6A0; --warn-text:#EFC069; --bad-text:#FF9A93; --info-text:#79C0EE;
+    --icon:#D6D9DE; --link:#79C0EE; --primary:#F3F4F6;
+    --chip-bg:#23262B; --chip-text:#D6D9DE;
+    --ka-gold-deep:#E0B457;
     color-scheme:dark;
   }
 }
 
 *{scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) var(--scroll-track)}
-*::-webkit-scrollbar{width:11px;height:11px}
+*::-webkit-scrollbar{width:10px;height:10px}
 *::-webkit-scrollbar-track{background:var(--scroll-track);border-radius:99px}
-*::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--sea-600),var(--sea-800));
-  border-radius:99px;border:3px solid var(--scroll-track)}
+*::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border-radius:99px;border:3px solid var(--scroll-track)}
 *::-webkit-scrollbar-thumb:hover{background:var(--scroll-thumb-hover)}
 
+.main-content,main,.tab-content{padding-bottom:112px}
+
+/* ---- ΚΟΡΥΦΗ: το μόνο κόκκινο πεδίο ---- */
+.app-header{background:var(--grad-top)!important;border-bottom:1px solid rgba(224,180,87,.45)}
+.app-header::after{background:linear-gradient(90deg,transparent,#E0B457,#E8C9A0,#E0B457,transparent)}
+.app-header h1,.app-header .app-title{color:#FFF6F6}
+.app-header .app-subtitle,.app-header small{color:#EBC7C9}
 .ka-has-logo .header-left::before{display:none!important}
-.ka-logo{position:relative;flex:0 0 auto;width:40px;height:40px;border-radius:12px;overflow:hidden;
-  display:grid;place-items:center;background:#FFFFFF;
-  box-shadow:inset 0 0 0 1px rgba(232,181,74,.6),0 2px 8px rgba(0,0,0,.32)}
-.ka-logo-img{display:none;width:100%;height:100%;object-fit:contain;padding:2px}
+.ka-logo{position:relative;flex:0 0 auto;width:40px;height:40px;border-radius:11px;overflow:hidden;
+  display:grid;place-items:center;background:transparent}
+.ka-logo-img{display:none;width:100%;height:100%;object-fit:contain}
 .ka-logo.has-img .ka-logo-img{display:block}
 .ka-logo.has-img .ka-logo-mono{display:none}
-.ka-logo-mono{font-weight:900;font-size:1.34rem;line-height:1;color:var(--ka-red)}
-.ka-logo:not(.has-img){background:radial-gradient(120% 120% at 30% 20%,#FFFFFF,#FBE9EA)}
-.app-header{border-bottom:1px solid rgba(232,181,74,.45)}
-.app-header::after{background:linear-gradient(90deg,transparent,#E8B54A,#F0B9BC,#E8B54A,transparent)}
+.ka-logo-mono{font-weight:900;font-size:1.3rem;line-height:1;color:#E0B457}
+.ka-logo:not(.has-img){background:rgba(255,255,255,.10);box-shadow:inset 0 0 0 1px rgba(224,180,87,.5)}
 
+/* ---- Splash: ουδέτερο ---- */
 .ka-splash{position:fixed;inset:0;z-index:200;display:grid;place-items:center;
-  background:var(--grad-sea);opacity:0;transition:opacity .32s ease}
+  background:var(--grad-hero);opacity:0;transition:opacity .3s ease}
 .ka-splash.in{opacity:1}
 .ka-splash.out{opacity:0;pointer-events:none}
 .ka-splash-in{display:grid;justify-items:center;gap:12px;text-align:center;padding:24px;
-  transform:translateY(10px) scale(.97);transition:transform .5s cubic-bezier(.2,.8,.25,1)}
+  transform:translateY(8px) scale(.98);transition:transform .45s cubic-bezier(.2,.8,.25,1)}
 .ka-splash.in .ka-splash-in{transform:none}
-.ka-splash-in img{width:132px;height:132px;object-fit:contain;background:#fff;border-radius:26px;padding:10px;
-  box-shadow:0 12px 40px rgba(0,0,0,.4)}
-.ka-splash-in b{color:#FFF3F4;font-size:1.22rem;font-weight:900;letter-spacing:.01em}
-.ka-splash-in span{color:#F0B9BC;font-size:.68rem;letter-spacing:.28em;text-transform:uppercase}
+.ka-splash-in img{width:128px;height:128px;object-fit:contain}
+.ka-splash-in b{color:#F3F4F6;font-size:1.2rem;font-weight:900}
+.ka-splash-in span{color:#A5ABB4;font-size:.66rem;letter-spacing:.26em;text-transform:uppercase}
 
+/* ---- Ταυτότητα ---- */
 .ka-brand{display:flex;gap:14px;align-items:center;padding:14px;border-radius:16px;
-  background:var(--grad-card);border:1px solid var(--ka-line);box-shadow:var(--shadow-1);margin:0 0 14px}
-.ka-brand img{width:76px;height:76px;object-fit:contain;flex:0 0 auto;background:#fff;border-radius:16px;padding:5px;
-  border:1px solid var(--ka-line)}
-.ka-brand .kb-t{min-width:0}
-.ka-brand .kb-t b{display:block;font-size:1.02rem;font-weight:900;color:var(--ka-ink)}
-.ka-brand .kb-t span{display:block;font-size:.7rem;color:var(--ka-mut);margin-top:3px;line-height:1.45}
-.ka-brand .kb-t em{display:inline-block;font-style:normal;font-size:.62rem;font-weight:800;letter-spacing:.1em;
-  color:var(--brass-text);background:var(--brass-100);border-radius:99px;padding:3px 9px;margin-top:7px}
+  background:var(--grad-card);border:1px solid var(--line);box-shadow:var(--shadow-1);margin:0 0 14px}
+.ka-brand img{width:72px;height:72px;object-fit:contain;flex:0 0 auto}
+.ka-brand .kb-t b{display:block;font-size:1rem;font-weight:900;color:var(--t-strong)}
+.ka-brand .kb-t span{display:block;font-size:.7rem;color:var(--t-muted);margin-top:3px;line-height:1.45}
+.ka-brand .kb-t em{display:inline-block;font-style:normal;font-size:.6rem;font-weight:800;letter-spacing:.1em;
+  color:var(--t-body);background:var(--surface-2);border-radius:99px;padding:3px 9px;margin-top:7px}
 
-.timestamp{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:right}
-.timestamp.stale{color:var(--ka-bad);font-weight:700}
+/* ---- Γενικά ---- */
+body{background:var(--bg);color:var(--t-body)}
+.card{background:var(--grad-card);border:1px solid var(--line);border-left:3px solid var(--line-strong)}
+.greeting h2{color:var(--t-strong);background:none;-webkit-background-clip:initial;background-clip:initial}
+.section-title::before,.card-title-row h3::before{background:var(--surface-3)}
+.timestamp{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:right;
+  color:var(--t-muted);background:var(--surface-2);border:1px solid var(--line)}
+.timestamp.stale{color:var(--bad);font-weight:700;background:var(--bad-bg);border-color:var(--bad)}
 .card-title-row{flex-wrap:wrap}
-.card{border-left:3px solid transparent}
-.section-title::before,.card-title-row h3::before{background:var(--grad-brass)}
+.primary-btn{background:var(--grad-ink);color:var(--on-ink)}
+.inline-link{color:var(--link);border-bottom-color:var(--line-strong)}
+.dest-chip{border-color:var(--line-strong);background:var(--surface-2);color:var(--t-body)}
+.dest-chip:hover{background:var(--surface-3)}
+.qa-btn{color:var(--t-body)}
+.qa-btn svg{stroke:var(--t-body)}
+.nav-item.active{color:var(--t-strong)}
+.nav-item.active::before{background:var(--ink)}
+.badge-dot{background:var(--gold);box-shadow:0 0 0 2px var(--muni-mid)}
 
+/* ---- ΕΚΤΑΚΤΟ: κόκκινο, στην κορυφή της αρχικής ---- */
 .ka-critical{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:16px;margin:0 0 14px;
-  background:linear-gradient(150deg,#8A0008,#4A0004);color:#FFF3F4;
-  border:1px solid rgba(232,181,74,.55);box-shadow:0 6px 22px rgba(74,0,4,.35)}
+  background:var(--grad-alarm);color:#FFF6F6;border:1px solid rgba(224,180,87,.5);
+  box-shadow:0 6px 22px rgba(74,0,4,.3)}
 .ka-critical .kc-ico{flex:0 0 auto;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
-  background:rgba(232,181,74,.18);border:1px solid rgba(232,181,74,.5)}
-.ka-critical .kc-ico svg{stroke:#E8B54A}
+  background:rgba(224,180,87,.16);border:1px solid rgba(224,180,87,.45)}
+.ka-critical .kc-ico svg{stroke:#E0B457}
 .ka-critical .kc-body{min-width:0;flex:1}
-.ka-critical .kc-tag{font-size:.6rem;font-weight:900;letter-spacing:.14em;color:#E8B54A}
+.ka-critical .kc-tag{font-size:.6rem;font-weight:900;letter-spacing:.14em;color:#E0B457}
 .ka-critical .kc-title{font-size:.92rem;font-weight:700;line-height:1.35;margin:3px 0 4px}
-.ka-critical .kc-title a{color:inherit;text-decoration:none;border-bottom:1px solid rgba(232,181,74,.5)}
-.ka-critical .kc-meta{font-size:.68rem;color:#F0B9BC;font-family:var(--mono,monospace)}
-.ka-critical.warn{background:linear-gradient(150deg,#8A5A0D,#5C3B06);border-color:rgba(232,181,74,.6)}
+.ka-critical .kc-title a{color:inherit;text-decoration:none;border-bottom:1px solid rgba(224,180,87,.5)}
+.ka-critical .kc-meta{font-size:.68rem;color:#EBC7C9;font-family:var(--mono,monospace)}
+.ka-critical.warn{background:linear-gradient(150deg,#7A5209,#4A3206);border-color:rgba(224,180,87,.55)}
 
-.now-card .timestamp{background:rgba(43,0,2,.62);border-color:rgba(255,255,255,.34);color:#F8EDEE}
-.now-list li{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.24)}
-.now-list .k{color:#F2C9CD}
-.now-list .v{color:#FFF6F7}
-.now-list .v.good{color:#9FF0C0}
-.now-list .v.medium{color:#FFD98A}
-.now-list .v.bad{color:#FFB0A3}
-.now-action{background:var(--grad-brass);color:#2B0002}
-.greeting h2{background:linear-gradient(100deg,var(--accent-text),var(--brass-text) 70%,var(--accent-2));
-  -webkit-background-clip:text;background-clip:text;color:transparent}
+/* ---- «Τώρα»: ουδέτερο βαθύ ---- */
+.now-card{background:var(--grad-hero)!important;border:1px solid rgba(255,255,255,.10)}
+.now-card h3,.now-card .card-title-row h3{color:#F3F4F6}
+.now-card .timestamp{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.22);color:#D6D9DE}
+.now-list li{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14)}
+.now-list .k{color:#A5ABB4}
+.now-list .v{color:#F3F4F6}
+.now-list .v.good{color:#63D6A0}
+.now-list .v.medium{color:#EFC069}
+.now-list .v.bad{color:#FF9A93}
+.now-action{background:#F3F4F6;color:#15171C}
+.now-action.secondary{background:rgba(255,255,255,.12);color:#F3F4F6}
 
-.stop-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
-.stop-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ka-line);
-  background:var(--ka-surf2);color:var(--ka-body);border-radius:999px;padding:7px 12px;
-  font-size:.74rem;font-weight:700;cursor:pointer;transition:transform .14s ease,box-shadow .14s ease}
-.stop-chip:hover{box-shadow:0 2px 10px rgba(43,0,2,.16)}
+/* ---- Λεωφορεία: αφίξεις πρώτα ---- */
+.stop-chips{display:flex;gap:6px;margin:0 0 12px;overflow-x:auto;padding-bottom:4px;
+  scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.stop-chip{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);
+  background:var(--surface-2);color:var(--t-body);border-radius:999px;padding:7px 12px;
+  font-size:.74rem;font-weight:700;cursor:pointer;white-space:nowrap;max-width:230px;
+  transition:transform .12s ease,background .16s ease}
+.stop-chip .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
 .stop-chip:active{transform:scale(.96)}
-.stop-chip.active{background:var(--grad-sea);color:#FFF3F4;border-color:transparent}
-.stop-chip .dir{font-size:.62rem;opacity:.9;font-weight:600}
-.stop-chip .warn{width:7px;height:7px;border-radius:50%;background:var(--ka-warn);display:inline-block}
+.stop-chip.active{background:var(--ink);color:var(--on-ink);border-color:transparent}
+.stop-chip .dir{font-size:.62rem;opacity:.85;font-weight:600}
+.stop-chip .warn{width:7px;height:7px;border-radius:50%;background:var(--warn);display:inline-block;flex:0 0 auto}
 
 .stop-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
-.stop-head .nm{font-size:1.05rem;font-weight:800;color:var(--ka-ink);line-height:1.25}
-.stop-head .ds{font-family:var(--mono,monospace);font-size:.74rem;color:var(--ka-info);
-  background:var(--info-100);padding:3px 9px;border-radius:999px;white-space:nowrap}
-.stop-street{display:inline-block;font-size:.68rem;font-weight:800;color:var(--brass-text);
-  background:var(--brass-100);border-radius:999px;padding:3px 9px;margin-left:6px}
-.opp-hint{font-size:.72rem;color:var(--ka-mut);margin:0 0 10px;line-height:1.45}
-.opp-hint b{color:var(--ka-body)}
-
-.dir-groups{display:grid;gap:7px;margin:0 0 12px}
-.dir-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;border-radius:12px;
-  border:1px solid var(--ka-line);background:var(--ka-surf2)}
-.dir-group.W{border-left:3px solid var(--ka-info)}
-.dir-group.E{border-left:3px solid var(--ka-ok)}
-.dir-group.C{border-left:3px solid var(--ka-gold-deep)}
-.dir-group.U{border-left:3px solid var(--ka-mut)}
-.dg-label{font-size:.66rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
-.dir-group.W .dg-label{color:var(--ka-info)}
-.dir-group.E .dg-label{color:var(--ka-ok)}
-.dir-group.C .dg-label{color:var(--ka-warn)}
-.dir-group.U .dg-label{color:var(--ka-mut)}
-.dg-lines{display:flex;flex-wrap:wrap;gap:5px}
+.stop-head .nm{font-size:1rem;font-weight:800;color:var(--t-strong);line-height:1.25}
+.stop-head .ds{font-family:var(--mono,monospace);font-size:.72rem;color:var(--t-body);
+  background:var(--surface-2);border:1px solid var(--line);padding:3px 9px;border-radius:999px;white-space:nowrap}
+.stop-street{display:inline-block;font-size:.66rem;font-weight:800;color:var(--t-body);
+  background:var(--surface-3);border-radius:999px;padding:3px 9px;margin-left:6px}
+.opp-hint{font-size:.72rem;color:var(--t-muted);margin:0 0 10px;line-height:1.45}
+.opp-hint b{color:var(--t-body)}
 
 .arr-live-tag{display:inline-flex;align-items:center;gap:6px;font-size:.62rem;font-weight:800;
-  letter-spacing:.09em;color:var(--ka-ok);margin:0 0 6px}
-.arr-live-tag i{width:7px;height:7px;border-radius:50%;background:var(--ka-ok);
-  box-shadow:0 0 8px rgba(23,138,91,.65);animation:ka-pulse 1.7s ease-in-out infinite}
-@keyframes ka-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.35);opacity:.75}}
-.arr-row{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--ka-line)}
+  letter-spacing:.09em;color:var(--ok);margin:0 0 6px}
+.arr-live-tag i{width:7px;height:7px;border-radius:50%;background:var(--ok);animation:ka-pulse 1.7s ease-in-out infinite}
+@keyframes ka-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.3);opacity:.7}}
+.arr-row{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line)}
 .arr-row:last-child{border-bottom:0}
-.arr-dest{font-size:.78rem;color:var(--ka-body);display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
-.arr-min{margin-left:auto;font-weight:800;font-size:1.05rem;color:var(--ka-ink);
+.arr-dest{font-size:.8rem;color:var(--t-body);display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.arr-min{margin-left:auto;font-weight:800;font-size:1.08rem;color:var(--t-strong);
   font-variant-numeric:tabular-nums;white-space:nowrap}
 .cmp{font-size:.6rem;font-weight:800;padding:2px 7px;border-radius:999px;white-space:nowrap}
-.cmp.W{background:var(--info-100);color:var(--ka-info)}
-.cmp.E{background:var(--ok-100);color:var(--ka-ok)}
+.cmp.W{background:var(--info-bg);color:var(--info)}
+.cmp.E{background:var(--ok-bg);color:var(--ok)}
 
 .arr-state{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:12px;
   font-size:.84rem;line-height:1.5;margin:4px 0 10px}
 .arr-state b{display:block;margin-bottom:3px}
-.arr-state.err{background:var(--danger-100);border:1px solid var(--ka-bad);color:var(--ka-bad)}
-.arr-state.none{background:var(--ka-surf2);border:1px solid var(--ka-line);color:var(--ka-body)}
+.arr-state.err{background:var(--bad-bg);border:1px solid var(--bad);color:var(--bad)}
+.arr-state.none{background:var(--surface-2);border:1px solid var(--line);color:var(--t-body)}
 .arr-retry{margin-top:9px;min-height:36px;padding:6px 15px;border-radius:999px;border:1px solid currentColor;
   background:transparent;color:inherit;font-weight:800;font-size:.76rem;cursor:pointer}
 .arr-retry:active{transform:scale(.96)}
 
-.sl-chip{display:inline-flex;align-items:center;gap:6px;background:var(--ka-surf);
-  border:1px solid var(--ka-line);border-radius:999px;padding:3px 10px 3px 3px;
-  font-size:.7rem;color:var(--ka-body);cursor:pointer}
-.sl-chip:hover{border-color:var(--ka-gold-deep)}
-.sl-chip b{display:inline-grid;place-items:center;min-width:26px;height:20px;padding:0 6px;
-  border-radius:7px;background:var(--grad-brass);color:#2B0002;font-size:.7rem}
-.line-badge{display:inline-grid;place-items:center;min-width:30px;height:26px;padding:0 8px;
-  border-radius:9px;background:var(--grad-brass);color:#2B0002;font-weight:800;font-size:.78rem;cursor:pointer}
+.dir-groups{display:grid;gap:6px;margin:12px 0 0}
+.dir-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;border-radius:11px;
+  border:1px solid var(--line);background:var(--surface-2)}
+.dir-group.W{border-left:3px solid var(--info)}
+.dir-group.E{border-left:3px solid var(--ok)}
+.dir-group.C{border-left:3px solid var(--gold)}
+.dir-group.U{border-left:3px solid var(--t-muted)}
+.dg-label{font-size:.64rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;color:var(--t-muted)}
+.dir-group.W .dg-label{color:var(--info)}
+.dir-group.E .dg-label{color:var(--ok)}
+.dir-group.C .dg-label{color:var(--warn)}
+.dg-lines{display:flex;flex-wrap:wrap;gap:5px}
 
-.fl-legend{display:flex;flex-wrap:wrap;gap:8px 12px;margin:0 0 10px;font-size:.66rem;color:var(--ka-mut)}
+.sl-chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface);
+  border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 3px;
+  font-size:.7rem;color:var(--t-body);cursor:pointer}
+.sl-chip:hover{border-color:var(--line-strong)}
+.sl-chip b{display:inline-grid;place-items:center;min-width:26px;height:20px;padding:0 6px;
+  border-radius:7px;background:var(--grad-brass);color:#231A05;font-size:.7rem}
+.line-badge{display:inline-grid;place-items:center;min-width:32px;height:28px;padding:0 8px;
+  border-radius:9px;background:var(--grad-brass);color:#231A05;font-weight:800;font-size:.8rem;cursor:pointer}
+
+/* ---- Πτήσεις ---- */
+.fl-legend{display:flex;flex-wrap:wrap;gap:8px 12px;margin:0 0 10px;font-size:.66rem;color:var(--t-muted)}
 .fl-legend span{display:inline-flex;align-items:center;gap:5px}
 .status-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
-.status-dot.scheduled{background:#8AA0B8}
-.status-dot.boarding{background:#E8B54A;box-shadow:0 0 8px rgba(232,181,74,.6)}
-.status-dot.departed{background:#1273B8;box-shadow:0 0 8px rgba(18,115,184,.6)}
-.status-dot.arrived{background:#178A5B;box-shadow:0 0 8px rgba(23,138,91,.6)}
-.status-dot.delayed{background:#B0700F;box-shadow:0 0 8px rgba(176,112,15,.6)}
-.status-dot.cancelled{background:#E23D18;box-shadow:0 0 8px rgba(226,61,24,.6)}
-.status-dot.lastcall{background:#C2417E;box-shadow:0 0 8px rgba(194,65,126,.6)}
-.status-dot.unknown{background:#9AA5B1}
+.status-dot.scheduled{background:#8A9099}
+.status-dot.boarding{background:#C08A1C}
+.status-dot.departed{background:#1273B8}
+.status-dot.arrived{background:#12794F}
+.status-dot.delayed{background:#96600C}
+.status-dot.cancelled{background:#C62828}
+.status-dot.lastcall{background:#A8347A}
+.status-dot.unknown{background:#8A9099}
 
-.board-card{border-left:4px solid var(--ka-gold-deep)}
-.board-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap}
-.board-head h3{margin:0;font-size:.95rem;font-weight:800;color:var(--ka-ink);display:flex;align-items:center;gap:8px}
-.board-sub{font-size:.66rem;letter-spacing:.07em;text-transform:uppercase;color:var(--ka-mut)}
-.board-item{display:flex;gap:10px;align-items:flex-start;padding:10px 2px;border-bottom:1px solid var(--ka-line)}
+/* ---- Banner κίνησης ---- */
+.board-card{border-left:3px solid var(--line-strong)}
+.board-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.board-head h3{margin:0;font-size:.9rem;font-weight:800;color:var(--t-strong);display:flex;align-items:center;gap:8px;min-width:0}
+.board-head h3 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board-head .refresh-btn{flex:0 0 auto}
+.board-sub{font-size:.64rem;letter-spacing:.05em;text-transform:uppercase;color:var(--t-muted)}
+.board-item{display:flex;gap:10px;align-items:flex-start;padding:10px 2px;border-bottom:1px solid var(--line)}
 .board-item:last-child{border-bottom:0}
-.board-ico{flex:0 0 auto;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--ka-surf2)}
-.board-ico.road{background:var(--danger-100)}
-.board-ico.road svg{stroke:var(--ka-bad)}
-.board-ico.transit{background:var(--info-100)}
-.board-ico.transit svg{stroke:var(--ka-info)}
+.board-ico{flex:0 0 auto;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--surface-2)}
+.board-ico.road{background:var(--bad-bg)}
+.board-ico.road svg{stroke:var(--bad)}
+.board-ico.transit{background:var(--info-bg)}
+.board-ico.transit svg{stroke:var(--info)}
 .board-body{min-width:0;flex:1}
-.board-kind{font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;font-weight:800;color:var(--ka-info)}
-.board-kind.road{color:var(--ka-bad)}
-.board-title{font-size:.85rem;font-weight:600;color:var(--ka-ink);line-height:1.35;margin:2px 0}
+.board-kind{font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;font-weight:800;color:var(--info)}
+.board-kind.road{color:var(--bad)}
+.board-title{font-size:.85rem;font-weight:600;color:var(--t-strong);line-height:1.35;margin:2px 0}
 .board-title a{color:inherit;text-decoration:none}
-.board-title a:hover{color:var(--ka-red)}
-.board-meta{font-size:.66rem;color:var(--ka-mut);font-family:var(--mono,monospace)}
-.board-clear{display:flex;gap:10px;align-items:center;padding:6px 2px;font-size:.82rem;color:var(--ka-ok);font-weight:600}
-.board-more{margin-top:8px;width:100%;min-height:38px;border:1px solid var(--ka-line2);border-radius:10px;
-  background:var(--ka-surf2);color:var(--ka-body);font-weight:700;font-size:.78rem;cursor:pointer}
+.board-meta{font-size:.66rem;color:var(--t-muted);font-family:var(--mono,monospace)}
+.board-clear{display:flex;gap:10px;align-items:center;padding:6px 2px;font-size:.82rem;color:var(--ok);font-weight:600}
+.board-more{margin-top:8px;width:100%;min-height:38px;border:1px solid var(--line-strong);border-radius:10px;
+  background:var(--surface-2);color:var(--t-body);font-weight:700;font-size:.78rem;cursor:pointer}
 .board-hidden{display:none}
 
-.news-stale{background:var(--warn-100);border:1px solid var(--ka-warn);color:var(--ka-warn);
+/* ---- Νέα ---- */
+.news-stale{background:var(--warn-bg);border:1px solid var(--warn);color:var(--warn);
   border-radius:12px;padding:11px 13px;font-size:.8rem;margin:0 0 12px;line-height:1.5}
 .news-stale a{color:inherit;font-weight:800}
+.news-links{display:grid;gap:8px;margin-top:4px}
+.news-link{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;
+  border:1px solid var(--line);background:var(--surface);color:var(--t-body);text-decoration:none}
+.news-link:hover{background:var(--surface-2)}
+.news-link b{display:block;font-size:.85rem;color:var(--t-strong)}
+.news-link small{display:block;font-size:.68rem;color:var(--t-muted);margin-top:2px}
+.news-link .nl-ico{flex:0 0 auto;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--surface-2)}
+.news-link .nl-ico svg{stroke:var(--t-body)}
 
 .modal-body{scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) var(--scroll-track)}
-.badge-dot{background:var(--ka-gold);box-shadow:0 0 0 2px var(--sea-800),0 0 10px rgba(232,181,74,.85)}
-.nav-item.active{color:var(--accent-text)}
-.nav-item.active::before{background:var(--grad-brass)}
-.dest-chip{border-color:var(--ka-gold-deep);background:var(--brass-100);color:var(--brass-text)}
-.dest-chip:hover{background:var(--ka-gold);color:#2B0002}
-.qa-btn{color:var(--accent-text)}
-.qa-btn svg{stroke:var(--brass-text)}
-.primary-btn{background:var(--grad-sea);color:#FFF3F4}
-.inline-link{color:var(--link);border-bottom-color:var(--ka-gold)}
 
 @media (prefers-reduced-motion:reduce){
   .arr-live-tag i{animation:none}
@@ -430,7 +493,6 @@ function showSplash() {
   try { sessionStorage.setItem('ka_splash', '1'); } catch (e) { /* ιδιωτική λειτουργία */ }
   const el = document.createElement('div');
   el.className = 'ka-splash';
-  el.id = 'ka-splash';
   const inner = document.createElement('div');
   inner.className = 'ka-splash-in';
   const img = makeLogoImg(LOGO_LARGE, '', '');
@@ -446,11 +508,11 @@ function showSplash() {
     if (done) return;
     done = true;
     el.classList.add('out');
-    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 420);
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 400);
   };
   el.addEventListener('click', kill);
-  setTimeout(kill, 950);
-  setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 1700);
+  setTimeout(kill, 900);
+  setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 1600);
 }
 
 /* --------------------------------------------------- destinations / POI */
@@ -483,7 +545,6 @@ const EAST_TERMS = ['ΧΑΛΚΙΔΙΚΗΣ', 'ΙΚΕΑ', 'ΑΕΡΟΔΡΟΜΙΟ', 
 const WEST_TERMS = ['ΒΕΝΙΖΕΛΟΥ', 'ΠΛΑΤΕΙΑ ΕΛΕΥΘΕΡΙΑΣ', 'ΜΑΚΕΔΟΝΙΑ', 'Κ.Τ.Ε.Λ', 'Ν.Σ.ΣΤΑΘΜΟΣ',
   'ΝΕΟΣ ΣΙΔΗΡΟΔΡΟΜΙΚΟΣ', 'ΣΙΝΤΡΙΒΑΝΙ', 'ΠΑΝΕΠΙΣΤΗΜΙΟ', 'ΔΙΚΑΣΤΗΡΙΑ', 'ΑΓ. ΙΩΑΝΝΗΣ'];
 
-// Επιβεβαιωμένο από τον χρήστη: δύο πυλώνες, ίδιο όνομα, διαφορετικός δρόμος.
 const STOP_STREETS = {
   'ιερα μητροπολη ν κρηνησ και καλαμαριασ': { E: 'Χηλής', W: 'Κερασούντος' }
 };
@@ -491,7 +552,13 @@ function streetKey(s) { return normGr(s).replace(/\./g, '').replace(/\s+/g, ' ')
 function streetOf(stop, dir) {
   const m = STOP_STREETS[streetKey(stop.stopName || '')];
   if (!m) return '';
-  return (dir === 'E' ? m.E : dir === 'W' ? m.W : '') || '';
+  if (dir === 'E') return m.E;
+  if (dir === 'W') return m.W;
+  return '';
+}
+function streetBoth(stop) {
+  const m = STOP_STREETS[streetKey(stop.stopName || '')];
+  return m ? (m.W + ' / ' + m.E) : '';
 }
 function compassOf(toward) {
   const t = normGr(toward);
@@ -566,26 +633,26 @@ function pickToward(stop, lineCode) {
 /* ------------------------------------------------------------ weather */
 
 function setGreeting() {
-  const h = Math.floor(athensNow().minutes / 60);
+  const h = athensParts().hour;
   let t = 'Καλημέρα!';
   if (h >= 12 && h < 17) t = 'Καλό μεσημέρι!';
-  else if (h >= 17 && h < 22) t = 'Καλό απόγευμα!';
-  else if (h >= 22 || h < 5) t = 'Καλό βράδυ!';
+  else if (h >= 17 && h < 21) t = 'Καλό απόγευμα!';
+  else if (h >= 21 || h < 5) t = 'Καλό βράδυ!';
   const el = $('#greeting-text');
   if (el) el.textContent = t;
 }
 function weatherCodeToIcon(code) {
-  const sun = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#E8B54A" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
-  const cloud = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#9AA5B1" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>';
+  const sun = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#C08A1C" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
+  const cloud = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#8A9099" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>';
   const rain = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#1273B8" stroke-width="2"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6M8 14v6M12 16v6"/></svg>';
   if (code === 0) return { icon: sun, text: 'Αίθριος' };
-  if (code <= 3) return { icon: cloud.replace('#9AA5B1', '#E8B54A'), text: 'Μερικώς συννεφιασμένο' };
+  if (code <= 3) return { icon: cloud.replace('#8A9099', '#C08A1C'), text: 'Μερικώς συννεφιασμένο' };
   if (code <= 48) return { icon: cloud, text: 'Ομίχλη' };
   if (code <= 67) return { icon: rain, text: 'Βροχή' };
-  if (code <= 77) return { icon: rain.replace('#1273B8', '#C9D6E2'), text: 'Χιόνι' };
+  if (code <= 77) return { icon: rain.replace('#1273B8', '#A5ABB4'), text: 'Χιόνι' };
   if (code <= 82) return { icon: rain, text: 'Μπόρες' };
-  if (code <= 86) return { icon: rain.replace('#1273B8', '#C9D6E2'), text: 'Χιονοπτώσεις' };
-  if (code <= 99) return { icon: rain.replace('#1273B8', '#E23D18'), text: 'Καταιγίδα' };
+  if (code <= 86) return { icon: rain.replace('#1273B8', '#A5ABB4'), text: 'Χιονοπτώσεις' };
+  if (code <= 99) return { icon: rain.replace('#1273B8', '#C62828'), text: 'Καταιγίδα' };
   return { icon: cloud, text: '—' };
 }
 async function loadWeather() {
@@ -602,9 +669,11 @@ async function loadWeather() {
     $('#weather-wind').textContent = Math.round(c.wind_speed_10m ?? 0);
     ensureStamp('#weather-card .weather-meta', 'weather-updated');
     setStamp('weather-updated', c.time, {});
+    window.__now.weather = { temp: Math.round(c.temperature_2m) + '°', text: w.text };
   } catch (e) {
     const el = $('#weather-text');
     if (el) el.textContent = 'Μη διαθέσιμο';
+    window.__now.weather = null;
   }
   renderNow();
 }
@@ -686,6 +755,8 @@ async function loadTrafficHome() {
     setStamp('traffic-updated', upd, { stale });
     const ac = $('#main-alert-card');
     if (ac) ac.hidden = true;
+    if (tot) window.__now.traffic = { text: levelText, tone: stale ? 'medium' : trafficLevelClass(levelText) };
+    else window.__now.traffic = null;
     if (rr && rr.ok) {
       const rd = await rr.json();
       if (rd.success && Array.isArray(rd.routes)) {
@@ -739,7 +810,7 @@ function renderBusCard() {
   const stop = stops[sel];
   const dir = stopDirection(stop);
   const groups = linesByDirection(stop);
-  const street = streetOf(stop, dir);
+  const street = streetOf(stop, dir) || streetBoth(stop);
 
   let opp = null;
   if (dir === 'E' || dir === 'W') {
@@ -750,21 +821,13 @@ function renderBusCard() {
       return getDistance(stop.lat, stop.lng, s.lat, s.lng) < 0.15;
     });
   }
+
   const chips = stops.map((s, i) => {
     const warn = s.arrivals_status === 'error' ? '<span class="warn" title="αποτυχία λήψης"></span>' : '';
-    const st = streetOf(s, stopDirection(s));
-    return '<button class="stop-chip' + (i === sel ? ' active' : '') + '" data-stop="' + i + '">' +
-      esc(s.stopName) + (st ? ' · ' + esc(st) : '') + warn +
-      '<span class="dir">' + esc(dirShort(stopDirection(s))) + ' · ' + Math.round(s.distance) + 'μ</span></button>';
+    return '<button class="stop-chip' + (i === sel ? ' active' : '') + '" data-stop="' + i + '" title="' + esc(s.stopName) + '">' +
+      '<span class="nm">' + esc(shortName(s.stopName, 22)) + '</span>' + warn +
+      '<span class="dir">' + Math.round(s.distance) + 'μ</span></button>';
   }).join('');
-
-  const order = ['W', 'E', 'C', 'U'];
-  const activeGroups = order.filter(k => groups[k].length);
-  const dirHtml = activeGroups.length
-    ? '<div class="dir-groups">' + activeGroups.map(k =>
-      '<div class="dir-group ' + k + '"><span class="dg-label">' + esc(dirGroupLabel(k)) + '</span>' +
-      '<span class="dg-lines">' + groups[k].map(lineChip).join('') + '</span></div>').join('') + '</div>'
-    : '';
 
   const status = stop.arrivals_status || ((stop.arrivals || []).length ? 'live' : 'empty');
   let body;
@@ -785,14 +848,22 @@ function renderBusCard() {
     }).join('');
   }
 
+  const order = ['W', 'E', 'C', 'U'];
+  const activeGroups = order.filter(k => groups[k].length);
+  const dirHtml = activeGroups.length
+    ? '<div class="dir-groups">' + activeGroups.map(k =>
+      '<div class="dir-group ' + k + '"><span class="dg-label">' + esc(dirGroupLabel(k)) + '</span>' +
+      '<span class="dg-lines">' + groups[k].map(lineChip).join('') + '</span></div>').join('') + '</div>'
+    : '';
+
   c.innerHTML =
     '<div class="stop-chips">' + chips + '</div>' +
     '<div class="stop-head"><span class="nm">' + esc(stop.stopName) +
     (street ? '<span class="stop-street">' + esc(street) + '</span>' : '') + '</span>' +
-    '<span class="ds">' + Math.round(stop.distance) + ' μ μακριά</span></div>' +
-    (opp ? '<p class="opp-hint">Απέναντι στάση, αντίθετη κατεύθυνση: <b>' + esc(opp.stopName) +
+    '<span class="ds">' + Math.round(stop.distance) + ' μ</span></div>' +
+    (opp ? '<p class="opp-hint">Απέναντι πυλώνας: <b>' + esc(opp.stopName) +
       (streetOf(opp, stopDirection(opp)) ? ' · ' + esc(streetOf(opp, stopDirection(opp))) : '') + '</b></p>' : '') +
-    dirHtml + body;
+    body + dirHtml;
 
   c.querySelectorAll('.stop-chip').forEach(b => {
     b.addEventListener('click', () => { window.__busSel = +b.dataset.stop; renderBusCard(); });
@@ -819,6 +890,18 @@ async function loadOasthLive() {
 
 /* -------------------------------------------------------------- news */
 
+const NEWS_LINKS = [
+  ['kalamaria.gr', 'Επίσημος ιστότοπος Δήμου Καλαμαριάς', KALAMARIA_URL],
+  ['Ανακοινώσεις', 'Δελτία και ανακοινώσεις του Δήμου', KALAMARIA_URL + '/announcements'],
+  ['ΟΣΕΘ', 'Αλλαγές δικτύου λεωφορείων & Μετρό', OSETH_URL]
+];
+const ICO_LINK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+function newsLinksHtml() {
+  return '<div class="news-links">' + NEWS_LINKS.map(l =>
+    '<a class="news-link" href="' + safeUrl(l[2]) + '" target="_blank" rel="noopener">' +
+    '<span class="nl-ico">' + ICO_LINK + '</span><span><b>' + esc(l[0]) + '</b><small>' + esc(l[1]) + '</small></span></a>'
+  ).join('') + '</div>';
+}
 async function loadNews() {
   const c = $('#news-content');
   if (!c) return;
@@ -833,17 +916,16 @@ async function loadNews() {
     if (stale || !items.length) {
       c.innerHTML = '<div class="news-stale">Τα νέα του Δήμου δεν ανανεώνονται αυτή τη στιγμή' +
         (newest ? ' (τελευταία δημοσίευση ' + new Date(newest).toLocaleDateString('el-GR') + ')' : '') +
-        '. <a href="' + KALAMARIA_URL + '" target="_blank" rel="noopener">Δες τα νέα στο kalamaria.gr</a></div>';
+        '.</div>' + newsLinksHtml();
       return;
     }
     c.innerHTML = items.slice(0, 10).map(i =>
       '<article class="news-card"><a href="' + safeUrl(i.link) + '" target="_blank" rel="noopener">' +
       '<h3 class="news-title">' + txt(i.title) + '</h3>' +
       '<div class="news-meta">' + (i.date ? new Date(i.date).toLocaleDateString('el-GR') : '') + '</div></a></article>'
-    ).join('');
+    ).join('') + newsLinksHtml();
   } catch (e) {
-    c.innerHTML = '<div class="news-stale">Σφάλμα φόρτωσης νέων. <a href="' + KALAMARIA_URL +
-      '" target="_blank" rel="noopener">kalamaria.gr</a></div>';
+    c.innerHTML = '<div class="news-stale">Σφάλμα φόρτωσης νέων.</div>' + newsLinksHtml();
   }
 }
 
@@ -874,7 +956,7 @@ function mapLink(lat, lon) {
 }
 function distanceBadge(km) {
   if (km === 9999) return '';
-  return '<span style="background:var(--info-100);color:var(--info-text);padding:4px 10px;border-radius:12px;font-size:.75rem;font-weight:600;white-space:nowrap;">' +
+  return '<span style="background:var(--surface-2);color:var(--t-body);border:1px solid var(--line);padding:4px 10px;border-radius:12px;font-size:.75rem;font-weight:600;white-space:nowrap;">' +
     esc(distText(km)) + '</span>';
 }
 async function loadHealth(type = 'pharmacies') {
@@ -993,7 +1075,7 @@ function initFlightTabs() {
 
 function showRouteResult(ct, r, label) {
   ct.innerHTML = '<div style="text-align:center;padding:10px 0">' +
-    '<div style="font-size:2rem;font-weight:700;color:var(--accent-text)">' + r.time_min + ' λεπτά</div>' +
+    '<div style="font-size:2rem;font-weight:700;color:var(--t-strong)">' + r.time_min + ' λεπτά</div>' +
     '<div style="color:var(--t-muted);margin-top:4px">' + r.distance_km + ' χλμ</div>' +
     '<div style="margin-top:12px;font-size:.9rem">' + esc(label) + '</div></div>';
 }
@@ -1086,7 +1168,7 @@ async function fetchWorkRoute() {
       '&endLat=' + workLocation.lat + '&endLng=' + workLocation.lon);
     const d = await res.json();
     if (d.success) {
-      ct.innerHTML = '<div style="font-size:2rem;font-weight:700;color:var(--accent-text);">' + d.time_min + ' λεπτά</div>' +
+      ct.innerHTML = '<div style="font-size:2rem;font-weight:700;color:var(--t-strong);">' + d.time_min + ' λεπτά</div>' +
         '<div style="font-size:.9rem;color:var(--t-muted);margin-top:4px;">' + esc(d.distance_km) + ' χλμ • ' +
         esc(String(workLocation.address || '').split(',')[0]) + '</div>';
     } else ct.innerHTML = '<p class="helper-text">Αδυναμία υπολογισμού.</p>';
@@ -1103,6 +1185,7 @@ function closeNotifications(e) {
 function notifHtml() {
   const alerts = window.__alerts || [];
   const incidents = window.__incidents || [];
+  const board = window.__boardItems || [];
   let html = '';
   if (alerts.length) {
     html += '<h3 class="section-title" style="margin-top:0">Σημαντικές ανακοινώσεις</h3><ul class="eq-list" style="margin-bottom:18px">';
@@ -1115,7 +1198,7 @@ function notifHtml() {
     html += '</ul>';
   }
   if (incidents.length) {
-    html += '<h3 class="section-title">Τροχαία στην περιοχή</h3><ul class="eq-list">';
+    html += '<h3 class="section-title">Τροχαία στην περιοχή</h3><ul class="eq-list" style="margin-bottom:18px">';
     incidents.forEach(i => {
       html += '<li><div class="eq-info"><strong>' + txt(i.title) + '</strong><br><small>' +
         esc(formatWhen(i.published_at)) + '</small>' +
@@ -1124,10 +1207,20 @@ function notifHtml() {
     });
     html += '</ul>';
   }
+  if (board.length) {
+    html += '<h3 class="section-title">Κίνηση &amp; Μεταφορές</h3><ul class="eq-list">';
+    board.forEach(t => {
+      html += '<li><div class="eq-info"><strong>' + txt(t.title) + '</strong><br><small>' +
+        esc(t.kind === 'transit' ? 'ΜΜΜ' : 'Οδική κυκλοφορία') + ' · ' + esc(formatWhen(t.when)) + '</small>' +
+        (t.url ? '<br><a class="inline-link" href="' + safeUrl(t.url) + '" target="_blank" rel="noopener">Άνοιγμα</a>' : '') +
+        '</div></li>';
+    });
+    html += '</ul>';
+  }
   return html || '<div class="empty-state">Δεν υπάρχουν ενεργές ειδοποιήσεις.</div>';
 }
 function syncBadge() {
-  const n = (window.__alerts || []).length + (window.__incidents || []).length;
+  const n = (window.__alerts || []).length + (window.__incidents || []).length + (window.__boardItems || []).length;
   const badge = $('#notif-badge');
   if (badge) badge.hidden = n === 0;
 }
@@ -1149,19 +1242,12 @@ function renderNow() {
   if (!M || !list) return;
   const t = athensNow();
   const slot = M.slot(t.minutes);
-  const slotLabel = { morning: 'Πρωί', noon: 'Μεσημέρι', evening: 'Απόγευμα', night: 'Νύχτα' }[slot];
+  const slotLabel = { morning: 'Πρωί', noon: 'Μεσημέρι', evening: 'Απόγευμα', night: 'Βράδυ' }[slot];
   const rows = [];
   const d = M.describe(M.status(t.day, t.minutes));
   rows.push({ k: 'Μετρό', v: d.headline + ', ' + d.short, tone: d.tone });
-  const te = $('#traffic-level-text');
-  const tr = te ? te.textContent.trim() : '';
-  if (tr && tr !== '—' && tr !== 'Μη διαθέσιμο') {
-    const tone = ((te.className || '').match(/good|medium|bad/) || [])[0] || '';
-    rows.push({ k: 'Κίνηση', v: tr, tone });
-  }
-  const temp = ($('#weather-temp') ? $('#weather-temp').textContent : '').trim();
-  const wt = ($('#weather-text') ? $('#weather-text').textContent : '').trim();
-  if (temp && !temp.startsWith('--') && wt && !/Φόρτωση|Μη διαθέσιμο/.test(wt)) rows.push({ k: 'Καιρός', v: temp + ' · ' + wt, tone: '' });
+  if (window.__now.traffic) rows.push({ k: 'Κίνηση', v: window.__now.traffic.text, tone: window.__now.traffic.tone });
+  if (window.__now.weather) rows.push({ k: 'Καιρός', v: window.__now.weather.temp + ' · ' + window.__now.weather.text, tone: '' });
   if (slot === 'night') rows.push({ k: 'Εφημερίες', v: 'Φαρμακεία και νοσοκομεία που εφημερεύουν απόψε', tone: '' });
   if (window.__userInside === false) rows.push({ k: 'Θέση', v: 'Βρίσκεσαι εκτός Καλαμαριάς', tone: '' });
   list.innerHTML = rows.map(r =>
@@ -1310,13 +1396,14 @@ function renderNotices() {
   (board.road || []).filter(boardRelevant).forEach(t =>
     items.push({ kind: 'road', title: t.title, url: t.url, when: t.published_at, source: t.source || 'rthess.gr' }));
   items.sort((a, b) => (Date.parse(b.when) || 0) - (Date.parse(a.when) || 0));
+  window.__boardItems = items;
 
-  const LIMIT = 4;
-  const head = '<div class="board-head"><h3>' + ICO_ROAD + ' Κίνηση &amp; Μεταφορές — Θεσσαλονίκη</h3>' +
+  const LIMIT = 3;
+  const head = '<div class="board-head"><h3>' + ICO_ROAD + '<span>Κίνηση &amp; Μεταφορές</span></h3>' +
     '<button class="refresh-btn" data-action="board-refresh" aria-label="Ανανέωση">' + ICO_REFRESH + '</button></div>';
   let body;
   if (!items.length) {
-    body = '<div class="board-clear">' + ICO_OK + ' Δεν υπάρχουν ενεργά συμβάντα κίνησης ή μεταφορών αυτή τη στιγμή.</div>';
+    body = '<div class="board-clear">' + ICO_OK + ' Ομαλή ροή — κανένα ενεργό συμβάν.</div>';
   } else {
     body = items.map((it, i) =>
       '<div class="board-item' + (i >= LIMIT ? ' board-hidden' : '') + '">' +
@@ -1331,8 +1418,7 @@ function renderNotices() {
     if (items.length > LIMIT) body += '<button class="board-more" data-action="board-more">Περισσότερα (' + (items.length - LIMIT) + ')</button>';
   }
   const stamp = board.updatedAt
-    ? '<div class="board-sub" style="margin-top:8px">Ενημέρωση: ' + esc(formatWhen(board.updatedAt)) +
-      ' · μόνο ό,τι επηρεάζει κυκλοφορία &amp; ΜΜΜ</div>' : '';
+    ? '<div class="board-sub" style="margin-top:8px">Ενημέρωση ' + esc(formatWhen(board.updatedAt)) + '</div>' : '';
   const html = '<section class="card board-card">' + head + body + stamp + '</section>';
   $$('.notice-slot').forEach(el => { el.innerHTML = html; el.hidden = false; });
 }
@@ -1346,6 +1432,7 @@ function showView(v, opts = {}) {
   if (target) target.classList.add('active');
   const nav = $('.nav-item[data-view="' + v + '"]');
   if (nav) nav.classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'auto' });
   if (v === 'transit') loadOasthLive();
   if (v === 'news') loadNews();
   if (v === 'health') {
