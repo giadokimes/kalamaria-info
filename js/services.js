@@ -1,11 +1,11 @@
-/* Καλαμαριά-info — js/services.js v2
+/* Καλαμαριά-info — js/services.js v3
  * Νέα, εφημερίες, πτήσεις, διαδρομές, διεύθυνση εργασίας.
  *
- * Διορθώσεις από v1:
- *  1. Η κατάσταση πτήσης συγκρίνει ΠΛΗΡΗ ΗΜΕΡΟΜΗΝΙΑ+ΩΡΑ, όχι σκέτο HH:MM.
- *     Το 02:10 είναι αύριο, όχι «νωρίτερα σήμερα» — δεν λέει πια «Προσγειώθηκε».
- *  2. Καταργήθηκε το legend· κάθε γραμμή έχει ήδη τη δική της κατάσταση.
- *  3. Μελλοντική άφιξη = «Αναμένεται», μελλοντική αναχώρηση = «Προγραμματισμένη».
+ * Διόρθωση από v2 — σημασιολογία κατάστασης πτήσης:
+ *   μελλοντική (προγρ. ώρα > τώρα)  -> «Προγραμματισμένη»
+ *   ώρα πέρασε, χωρίς επιβεβαίωση   -> «Αναμένεται» (αφίξεις) / «Αναχώρησε» (αναχωρήσεις)
+ *   ρητή κατάσταση από το SKG       -> χρησιμοποιείται αυτούσια
+ * Δεν συμπεραίνουμε «Προσγειώθηκε» χωρίς επιβεβαίωση.
  */
 (function (root) {
   'use strict';
@@ -151,26 +151,21 @@
     });
   };
 
-  /* ---------- Πτήσεις: πλήρης ημερομηνία, όχι σκέτο HH:MM ---------- */
+  /* ---------- Πτήσεις ---------- */
   function athensYmdNum() {
     var s = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Europe/Athens', year: 'numeric', month: '2-digit', day: '2-digit'
     }).format(new Date());
     return parseInt(s.replace(/-/g, ''), 10);
   }
-  function nowKey() {
-    return athensYmdNum() * 1440 + KA.athensParts().minutes;
-  }
+  function nowKey() { return athensYmdNum() * 1440 + KA.athensParts().minutes; }
   function parseWhen(s) {
     var str = String(s || '').trim();
     var full = str.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/);
     if (full && +full[1] >= 2000) {
       var ymd = (+full[1]) * 10000 + (+full[2]) * 100 + (+full[3]);
       var mins = (+full[4]) * 60 + (+full[5]);
-      return {
-        key: ymd * 1440 + mins,
-        hhmm: KA.pad2(+full[4]) + ':' + full[5]
-      };
+      return { key: ymd * 1440 + mins, hhmm: KA.pad2(+full[4]) + ':' + full[5] };
     }
     var only = str.match(/^(\d{1,2}):(\d{2})$/);
     if (only) {
@@ -188,18 +183,17 @@
     if (/καθυστ|delay/i.test(raw)) return { label: raw || 'Καθυστέρηση', cls: 'delayed' };
     if (/τελευταία|last call/i.test(raw)) return { label: raw, cls: 'lastcall' };
     if (/επιβιβ|boarding|gate open/i.test(raw)) return { label: raw || 'Επιβίβαση', cls: 'boarding' };
-    if (/προσγει|landed|arrived|αφιξ/i.test(raw)) return { label: raw || 'Προσγειώθηκε', cls: 'arrived' };
+    if (/προσγει|landed|arrived/i.test(raw)) return { label: raw || 'Προσγειώθηκε', cls: 'arrived' };
     if (/αναχωρ|departed|en route|εν πτη/i.test(raw)) return { label: raw || 'Αναχώρησε', cls: 'departed' };
-    if (/αναμεν|expected|scheduled|προγραμ/i.test(raw)) {
-      return { label: raw, cls: 'scheduled' };
-    }
+    if (/αναμεν|expected/i.test(raw)) return { label: raw, cls: 'expected' };
+    if (/προγραμ|scheduled/i.test(raw)) return { label: raw, cls: 'scheduled' };
     if (raw) return { label: raw, cls: 'unknown' };
+
     var w = parseWhen(f.esti) || parseWhen(f.sched);
     var future = w ? w.key > nowK : true;
-    if (type === 'arrivals') {
-      return future ? { label: 'Αναμένεται', cls: 'scheduled' } : { label: 'Προσγειώθηκε', cls: 'arrived' };
-    }
-    return future ? { label: 'Προγραμματισμένη', cls: 'scheduled' } : { label: 'Αναχώρησε', cls: 'departed' };
+    if (future) return { label: 'Προγραμματισμένη', cls: 'scheduled' };
+    if (type === 'arrivals') return { label: 'Αναμένεται', cls: 'expected' };
+    return { label: 'Αναχώρησε', cls: 'departed' };
   }
   S.loadAirport = function (type) {
     var c = document.getElementById('airport-content');
@@ -210,13 +204,14 @@
       var list = type === 'departures' ? (d.departures || []) : (d.arrivals || []);
       if (!list.length) { c.innerHTML = '<div class="empty-state">Δεν υπάρχουν δεδομένα πτήσεων αυτή τη στιγμή.</div>'; return; }
       var nowK = nowKey();
+      var tomorrow = (athensYmdNum() + 1) * 1440;
       var rows = list.map(function (f) {
         var sched = parseWhen(f.sched);
         var esti = parseWhen(f.esti);
         var show = esti || sched;
         var st = flightStatus(f, type, nowK);
         var sub = (esti && sched && esti.hhmm !== sched.hhmm) ? 'προγρ. ' + sched.hhmm : '';
-        var nextDay = show && show.key >= (athensYmdNum() + 1) * 1440;
+        var nextDay = show && show.key >= tomorrow;
         return {
           sortKey: show ? show.key : 9e15,
           html: '<div class="list-item"><div class="list-item-main">' +
