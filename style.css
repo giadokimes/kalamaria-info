@@ -536,4 +536,5 @@ body.modal-open{overflow:hidden}
   body::before{animation:none}
   .arr-live-tag i{animation:none}
   .badge-dot{animation:none}
+   .next-day{display:inline-block;margin-left:5px;font-size:.6rem;font-weight:800;padding:1px 5px;border-radius:999px;background:var(--brass-100);color:var(--brass-text);vertical-align:middle}
 }
