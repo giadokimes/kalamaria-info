@@ -1,6 +1,11 @@
-/* Καλαμαριά-info — js/services.js v1
+/* Καλαμαριά-info — js/services.js v2
  * Νέα, εφημερίες, πτήσεις, διαδρομές, διεύθυνση εργασίας.
- * Κανένα πεδίο δεν μένει άδειο χωρίς ρητή ένδειξη.
+ *
+ * Διορθώσεις από v1:
+ *  1. Η κατάσταση πτήσης συγκρίνει ΠΛΗΡΗ ΗΜΕΡΟΜΗΝΙΑ+ΩΡΑ, όχι σκέτο HH:MM.
+ *     Το 02:10 είναι αύριο, όχι «νωρίτερα σήμερα» — δεν λέει πια «Προσγειώθηκε».
+ *  2. Καταργήθηκε το legend· κάθε γραμμή έχει ήδη τη δική της κατάσταση.
+ *  3. Μελλοντική άφιξη = «Αναμένεται», μελλοντική αναχώρηση = «Προγραμματισμένη».
  */
 (function (root) {
   'use strict';
@@ -146,28 +151,56 @@
     });
   };
 
-  /* ---------- Πτήσεις ---------- */
-  function flightTime(s) {
-    var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
-    if (!m || +m[1] < 2000) return null;
-    return m[4] + ':' + m[5];
+  /* ---------- Πτήσεις: πλήρης ημερομηνία, όχι σκέτο HH:MM ---------- */
+  function athensYmdNum() {
+    var s = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Athens', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(new Date());
+    return parseInt(s.replace(/-/g, ''), 10);
   }
-  function flightStatus(f, type, nowMin) {
+  function nowKey() {
+    return athensYmdNum() * 1440 + KA.athensParts().minutes;
+  }
+  function parseWhen(s) {
+    var str = String(s || '').trim();
+    var full = str.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/);
+    if (full && +full[1] >= 2000) {
+      var ymd = (+full[1]) * 10000 + (+full[2]) * 100 + (+full[3]);
+      var mins = (+full[4]) * 60 + (+full[5]);
+      return {
+        key: ymd * 1440 + mins,
+        hhmm: KA.pad2(+full[4]) + ':' + full[5]
+      };
+    }
+    var only = str.match(/^(\d{1,2}):(\d{2})$/);
+    if (only) {
+      var m2 = (+only[1]) * 60 + (+only[2]);
+      var base = athensYmdNum() * 1440;
+      var nowM = KA.athensParts().minutes;
+      if (m2 < nowM - 360) base += 1440;
+      return { key: base + m2, hhmm: KA.pad2(+only[1]) + ':' + only[2] };
+    }
+    return null;
+  }
+  function flightStatus(f, type, nowK) {
     var raw = KA.decodeEntities(String(f.status || '')).replace(/\s+/g, ' ').trim();
-    var sched = flightTime(f.sched);
-    var past = sched ? ((+sched.slice(0, 2)) * 60 + (+sched.slice(3, 5))) <= nowMin : false;
     if (/ακυρ|cancel/i.test(raw)) return { label: 'Ακυρώθηκε', cls: 'cancelled' };
     if (/καθυστ|delay/i.test(raw)) return { label: raw || 'Καθυστέρηση', cls: 'delayed' };
     if (/τελευταία|last call/i.test(raw)) return { label: raw, cls: 'lastcall' };
-    if (/επιβιβ|boarding/i.test(raw)) return { label: raw || 'Επιβίβαση', cls: 'boarding' };
-    if (/αφιξ|προσγει|landed|arrived/i.test(raw)) return { label: raw || 'Προσγειώθηκε', cls: 'arrived' };
-    if (/αναχωρ|departed|en route/i.test(raw)) return { label: raw || 'Αναχώρησε', cls: 'departed' };
+    if (/επιβιβ|boarding|gate open/i.test(raw)) return { label: raw || 'Επιβίβαση', cls: 'boarding' };
+    if (/προσγει|landed|arrived|αφιξ/i.test(raw)) return { label: raw || 'Προσγειώθηκε', cls: 'arrived' };
+    if (/αναχωρ|departed|en route|εν πτη/i.test(raw)) return { label: raw || 'Αναχώρησε', cls: 'departed' };
+    if (/αναμεν|expected|scheduled|προγραμ/i.test(raw)) {
+      return { label: raw, cls: 'scheduled' };
+    }
     if (raw) return { label: raw, cls: 'unknown' };
-    if (type === 'arrivals') return past ? { label: 'Προσγειώθηκε', cls: 'arrived' } : { label: 'Προγραμματισμένη', cls: 'scheduled' };
-    return past ? { label: 'Αναχώρησε', cls: 'departed' } : { label: 'Προγραμματισμένη', cls: 'scheduled' };
+    var w = parseWhen(f.esti) || parseWhen(f.sched);
+    var future = w ? w.key > nowK : true;
+    if (type === 'arrivals') {
+      return future ? { label: 'Αναμένεται', cls: 'scheduled' } : { label: 'Προσγειώθηκε', cls: 'arrived' };
+    }
+    return future ? { label: 'Προγραμματισμένη', cls: 'scheduled' } : { label: 'Αναχώρησε', cls: 'departed' };
   }
-  var LEGEND = [['scheduled', 'Προγραμματισμένη'], ['boarding', 'Επιβίβαση'], ['departed', 'Αναχώρησε'],
-                ['arrived', 'Προσγειώθηκε'], ['delayed', 'Καθυστέρηση'], ['cancelled', 'Ακυρώθηκε']];
   S.loadAirport = function (type) {
     var c = document.getElementById('airport-content');
     if (!c) return Promise.resolve();
@@ -176,22 +209,28 @@
       var d = r.data || {};
       var list = type === 'departures' ? (d.departures || []) : (d.arrivals || []);
       if (!list.length) { c.innerHTML = '<div class="empty-state">Δεν υπάρχουν δεδομένα πτήσεων αυτή τη στιγμή.</div>'; return; }
-      var nowMin = KA.athensParts().minutes;
-      var legend = '<div class="fl-legend">' + LEGEND.map(function (x) {
-        return '<span><i class="status-dot ' + x[0] + '"></i>' + x[1] + '</span>';
-      }).join('') + '</div>';
-      c.innerHTML = legend + list.slice(0, 12).map(function (f) {
-        var sched = flightTime(f.sched), esti = flightTime(f.esti);
-        var time = esti || sched || '—';
-        var sub = (esti && sched && esti !== sched) ? 'προγρ. ' + sched : '';
-        var st = flightStatus(f, type, nowMin);
-        return '<div class="list-item"><div class="list-item-main">' +
-          '<div class="list-item-title">' + KA.esc(f.alname || f.al || '') + ' ' + KA.esc(f.fnr || f.flight || '—') +
-          ' · ' + KA.esc(f.apname || '—') + '</div>' +
-          '<div class="list-item-sub"><span class="status-dot ' + st.cls + '"></span>' + KA.esc(st.label) +
-          (sub ? ' · ' + KA.esc(sub) : '') + '</div></div>' +
-          '<div class="list-item-right">' + KA.esc(time) + '</div></div>';
-      }).join('');
+      var nowK = nowKey();
+      var rows = list.map(function (f) {
+        var sched = parseWhen(f.sched);
+        var esti = parseWhen(f.esti);
+        var show = esti || sched;
+        var st = flightStatus(f, type, nowK);
+        var sub = (esti && sched && esti.hhmm !== sched.hhmm) ? 'προγρ. ' + sched.hhmm : '';
+        var nextDay = show && show.key >= (athensYmdNum() + 1) * 1440;
+        return {
+          sortKey: show ? show.key : 9e15,
+          html: '<div class="list-item"><div class="list-item-main">' +
+            '<div class="list-item-title">' + KA.esc(f.alname || f.al || '') + ' ' + KA.esc(f.fnr || f.flight || '—') +
+            ' · ' + KA.esc(f.apname || '—') + '</div>' +
+            '<div class="list-item-sub"><span class="status-dot ' + st.cls + '"></span>' + KA.esc(st.label) +
+            (sub ? ' · ' + KA.esc(sub) : '') + '</div></div>' +
+            '<div class="list-item-right">' + KA.esc(show ? show.hhmm : '—') +
+            (nextDay ? '<span class="next-day">+1</span>' : '') + '</div></div>'
+        };
+      });
+      rows.sort(function (a, b) { return a.sortKey - b.sortKey; });
+      c.innerHTML = rows.slice(0, 12).map(function (x) { return x.html; }).join('');
+
       var card = KA.$('#view-airport .card');
       if (card) {
         var st2 = document.getElementById('airport-updated');
