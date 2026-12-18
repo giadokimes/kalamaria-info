@@ -1,14 +1,15 @@
-/* Καλαμαριά-info — js/transit.js v1
- * Λεωφορεία. Ταυτότητα στάσης από τον worker v1.17 (ΟΣΕΘ): και οι δύο στάσεις
- * ίδιου ονόματος, δρόμος ανά κατεύθυνση, live_via για στάση χωρίς 1:1 κωδικό.
+/* Καλαμαριά-info — js/transit.js v2
+ * Λεωφορεία με ταυτότητα στάσης από ΟΣΕΘ (worker v1.17+).
  *
- * Αρχές:
- *  - Οι αφίξεις πρώτα, οι ομάδες κατεύθυνσης μετά.
- *  - Επιλογή με ΚΩΔΙΚΟ, όχι με index.
- *  - Ανανέωση ΜΟΝΟ της επιλεγμένης στάσης ανά 30", μόνο σε ορατή καρτέλα.
- *  - Τα προηγούμενα δεδομένα δεν πετιούνται όσο φορτώνει το επόμενο.
- *  - Κενό ≠ αποτυχία ≠ χωρίς κάλυψη: τρεις διαφορετικές, ρητές καταστάσεις.
- *  - Όταν δεν υπάρχει ζωντανή άφιξη, μία γραμμή «τελευταία αναχώρηση».
+ * Νέο στη v2 — ΖΩΝΤΑΝΕΣ ΤΟΠΙΚΕΣ ΓΡΑΜΜΕΣ:
+ *   Οι 06A/06B/07T/04A/04B/04E/04M έχουν live στην τηλεματική ΟΑΣΘ
+ *   (επαληθευμένο: αφίξεις «6B» σε ΠΑΛΙΟ ΔΗΜΑΡΧΕΙΟ / ΤΑΧΥΔΡΟΜΕΙΟ).
+ *   Εμφανίζονται σε ξεχωριστή ενότητα με επόμενη άφιξη ΚΑΙ ζωντανή θέση
+ *   οχήματος από το dedomeno (/api/oasth/nearby), ανά 60" και μόνο όταν
+ *   η καρτέλα είναι ορατή — σεβασμός στα όρια των API.
+ *
+ * Διατηρούνται: επιλογή με κωδικό, αφίξεις πρώτα, διατήρηση προηγούμενων
+ * δεδομένων, ρητές καταστάσεις, τελευταία αναχώρηση, φωνή, αγαπημένες.
  */
 (function (root) {
   'use strict';
@@ -19,9 +20,12 @@
   var T = KA.transit = {};
   var busy = false;
   var lastError = '';
+  var localLive = {};
+  var localAt = null;
+  var renderSig = '';
 
-  /* Επαληθευμένος κανόνας για τη συγκεκριμένη ονομασία (δύο στάσεις, ίδιο όνομα).
-     Εφαρμόζεται πάνω στην κατεύθυνση που δίνει το ευρετήριο, όχι αντί αυτής. */
+  var LOCAL_CODES = { '6A': 1, '6B': 1, '7T': 1, '4A': 1, '4B': 1, '4E': 1, '4M': 1 };
+
   var STREET_BY_DIR = {
     'ιερα μητροπολη ν κρηνησ και καλαμαριασ': { E: 'Χηλής', W: 'Κερασούντος' }
   };
@@ -36,9 +40,7 @@
     return '';
   }
   function suffixOf(stop) {
-    var st = streetOf(stop);
-    if (st) return st;
-    return stop.label_suffix || '';
+    return streetOf(stop) || stop.label_suffix || '';
   }
   function dirLabel(c) {
     if (c === 'E') return 'Ανατολικά';
@@ -69,6 +71,10 @@
       if (fa !== fb) return fa - fb;
       return (a.distance || 0) - (b.distance || 0);
     });
+  }
+  function viewActive() {
+    var v = document.getElementById('view-transit');
+    return !!(v && v.classList.contains('active'));
   }
 
   /* ---------- HTML ---------- */
@@ -150,14 +156,49 @@
     if (!order.length) return '';
     return '<div class="dir-groups">' + order.map(function (k) {
       var chips = buckets[k].map(function (l) {
-        var sparse = (l.trips != null && l.trips <= 3)
-          ? '<span class="sparse-tag">αραιά</span>' : '';
+        var sparse = (l.trips != null && l.trips <= 3) ? '<span class="sparse-tag">αραιά</span>' : '';
         return '<span class="sl-chip"><b>' + KA.esc(l.line) + '</b>' +
           KA.esc(KA.shortName(l.toward || '', 26)) + sparse + '</span>';
       }).join('');
       return '<div class="dir-group ' + k + '"><span class="dg-label">' +
         KA.esc(groupLabel(k)) + '</span><span class="dg-lines">' + chips + '</span></div>';
     }).join('') + '</div>';
+  }
+
+  function localHtml(s) {
+    var lines = (s.lines || []).filter(function (l) { return LOCAL_CODES[KA.normLine(l.line)]; });
+    if (!lines.length) return '';
+    var seen = {};
+    var uniq = [];
+    lines.forEach(function (l) {
+      var k = KA.normLine(l.line);
+      if (seen[k]) return;
+      seen[k] = 1;
+      uniq.push(l);
+    });
+    var arr = s.arrivals || [];
+    var rows = uniq.map(function (l) {
+      var code = KA.normLine(l.line);
+      var next = null;
+      arr.forEach(function (a) {
+        if (KA.normLine(a.line) !== code) return;
+        if (next == null || a.minutes < next) next = a.minutes;
+      });
+      var veh = localLive[code];
+      var bits = [];
+      if (next != null) bits.push('<b class="ll-next">' + next + '′</b> επόμενη');
+      if (veh != null) bits.push('όχημα ' + (veh < 1000 ? veh + ' μ' : (veh / 1000).toFixed(1) + ' χλμ'));
+      if (!bits.length) bits.push('κανένα όχημα σε προσέγγιση');
+      var name = l.circular ? ('Κυκλική · ' + (l.toward || 'τοπική διαδρομή')) : (l.toward || 'τοπική διαδρομή');
+      var sparse = (l.trips != null && l.trips <= 3) ? '<span class="ll-tag">αραιά</span>' : '';
+      return '<div class="ll-row">' +
+        '<span class="line-badge">' + KA.esc(l.line) + '</span>' +
+        '<div class="ll-body"><div class="ll-name">' + KA.esc(KA.shortName(name, 40)) + '</div>' +
+        '<div class="ll-meta">' + bits.join(' · ') + '</div></div>' + sparse + '</div>';
+    }).join('');
+    var stamp = localAt ? '<span class="ll-stamp">θέσεις ' + KA.esc(KA.hhmmAthens(new Date(localAt))) + '</span>' : '';
+    return '<div class="local-lines"><div class="ll-head"><i></i>ΤΟΠΙΚΕΣ ΓΡΑΜΜΕΣ · ΖΩΝΤΑΝΑ' + stamp + '</div>' +
+      rows + '</div>';
   }
 
   function twinHtml(s) {
@@ -182,12 +223,17 @@
     if (!stops.length) {
       host.innerHTML = stateBlock('err', 'Δεν φορτώθηκαν στάσεις',
         lastError || 'Δεν ήταν δυνατή η λήψη από τον ΟΑΣΘ.', true);
+      renderSig = '';
       bind(host);
       return;
     }
     var s = selectedStop();
     if (!s) return;
     if (String(KA.state.selected) !== String(s.stop_code)) KA.set({ selected: String(s.stop_code) });
+
+    var sig = JSON.stringify([s.stop_code, s.arrivals, s.arrivals_status, s.fetchedAt, localLive, KA.favs()]);
+    if (sig === renderSig) return;
+    renderSig = sig;
 
     var ordered = orderStops(stops);
     var suf = suffixOf(s);
@@ -202,13 +248,12 @@
       '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
       '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>' +
       'Διάβασέ τις</button>';
-
     var favBtn = '<button class="voice-btn" data-fav="' + KA.esc(String(s.stop_code)) + '" aria-pressed="' +
       (fav ? 'true' : 'false') + '">' + (fav ? '★ Αγαπημένη' : '☆ Αγαπημένη') + '</button>';
 
     host.innerHTML =
       '<div class="stop-chips">' + ordered.map(function (x) { return chipHtml(x, s.stop_code); }).join('') + '</div>' +
-      head + twinHtml(s) + arrivalsHtml(s) +
+      head + twinHtml(s) + arrivalsHtml(s) + localHtml(s) +
       '<div class="now-actions">' + voice + favBtn + '</div>' +
       groupsHtml(s);
 
@@ -243,7 +288,7 @@
       b.addEventListener('click', function () { T.select(b.dataset.code); });
     });
     KA.$$('[data-retry]', host).forEach(function (b) {
-      b.addEventListener('click', function () { T.pollSelected(true); });
+      b.addEventListener('click', function () { T.pollSelected(true); T.loadLocal(); });
     });
     var v = KA.$('[data-voice]', host);
     if (v) {
@@ -260,6 +305,7 @@
         var on = KA.toggleFav(f.dataset.fav);
         f.setAttribute('aria-pressed', on ? 'true' : 'false');
         f.textContent = on ? '★ Αγαπημένη' : '☆ Αγαπημένη';
+        renderSig = '';
         render();
       });
     }
@@ -283,18 +329,37 @@
           lastError = (r.data && r.data.error) || r.error || 'Άγνωστο σφάλμα';
           if (!(KA.state.stops || []).length) KA.set({ stops: [] });
         }
+        renderSig = '';
         render();
       })
       .then(function () { busy = false; })
-      .catch(function () { busy = false; render(); });
+      .catch(function () { busy = false; renderSig = ''; render(); });
   }
+
+  T.loadLocal = function () {
+    if (document.visibilityState === 'hidden' || !viewActive()) return Promise.resolve();
+    var p = KA.state.pos;
+    return KA.get('/api/oasth/nearby?lat=' + p.lat + '&lng=' + p.lng, { timeout: 9000 })
+      .then(function (r) {
+        if (!r.ok || !r.data || !Array.isArray(r.data.buses)) return;
+        var map = {};
+        r.data.buses.forEach(function (b) {
+          var code = KA.normLine(b.line);
+          if (!LOCAL_CODES[code]) return;
+          if (map[code] == null || b.distance_m < map[code]) map[code] = b.distance_m;
+        });
+        localLive = map;
+        localAt = r.data.updatedAt || new Date().toISOString();
+        render();
+      })
+      .catch(function () {});
+  };
 
   T.pollSelected = function (force) {
     var s = selectedStop();
     if (!s) return loadAll();
     if (document.visibilityState === 'hidden') return Promise.resolve();
-    var view = document.getElementById('view-transit');
-    if (!force && view && !view.classList.contains('active')) return Promise.resolve();
+    if (!force && !viewActive()) return Promise.resolve();
     var p = KA.state.pos;
     return KA.get('/api/oasth/stop?code=' + encodeURIComponent(s.stop_code) + '&lat=' + p.lat + '&lng=' + p.lng,
       { timeout: 10000 }).then(function (r) {
@@ -314,21 +379,26 @@
     KA.set({ selected: String(code) });
     KA.local.set('ka_stop', String(code));
     KA.stopSpeak();
+    renderSig = '';
     render();
     T.pollSelected(true);
+    T.loadLocal();
   };
 
-  T.refresh = function () { return loadAll(); };
+  T.refresh = function () {
+    return loadAll().then(function () { return T.loadLocal(); });
+  };
 
   T.init = function () {
     KA.freshness();
     return KA.locate().then(function () { return loadAll(); }).then(function () {
+      T.loadLocal();
       KA.every('transit-selected', 30000, function () { T.pollSelected(false); });
+      KA.every('transit-local', 60000, function () { T.loadLocal(); });
     });
   };
 
   KA.sub(function () {
-    var view = document.getElementById('view-transit');
-    if (view && view.classList.contains('active')) render();
+    if (viewActive()) render();
   });
 })(window);
