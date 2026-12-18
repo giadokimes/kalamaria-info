@@ -1,5 +1,5 @@
 # GTFS Producer v2 - Αναφορά
-Ημερομηνία (Αθήνα): **2026-12-17**
+Ημερομηνία (Αθήνα): **2026-12-18**
 Πηγή: `https://data.gov.gr/dataset/42c9a7da-c86c-48b1-914c-f340e8bef00d/resource/9b6fb1db-ac37-44b3-a2d0-6928f2f5c47f/download/20261210_gtfs.zip`
 Ισχύς: **2026-12-03 - 2026-12-23** (ckan-active)
 
@@ -16,7 +16,7 @@
 ## Ημερολόγιο
 - τρόπος: **calendar+dates**
 - υπηρεσίες: **96**
-- ενεργές σήμερα: **48** (thursday)
+- ενεργές σήμερα: **47** (friday)
 
 ## Όρια Δήμου
 - μέθοδος: geo/kalamaria-geo.json
