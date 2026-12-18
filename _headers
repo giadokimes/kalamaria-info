@@ -1,0 +1,52 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://kalamaria-api.sinoriakos.workers.dev https://kalamaria-info.pages.dev https://kok-geocode-proxy.sinoriakos.workers.dev https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
+
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  Service-Worker-Allowed: /
+
+/
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/notices.json
+  Cache-Control: no-cache
+
+/manifest.json
+  Cache-Control: public, max-age=3600
+
+/style.css
+  Cache-Control: public, max-age=300, must-revalidate
+
+/geo.js
+  Cache-Control: public, max-age=300, must-revalidate
+
+/metro.js
+  Cache-Control: public, max-age=300, must-revalidate
+
+/lines-modal.js
+  Cache-Control: public, max-age=300, must-revalidate
+
+/js/*
+  Cache-Control: public, max-age=300, must-revalidate
+
+/data/*
+  Cache-Control: public, max-age=60, must-revalidate
+
+/icon-192.png
+  Cache-Control: public, max-age=86400
+
+/icon-512.png
+  Cache-Control: public, max-age=86400
+
+/logo-kalamaria.png
+  Cache-Control: public, max-age=86400
+
+/logo-kalamaria-512.png
+  Cache-Control: public, max-age=86400
