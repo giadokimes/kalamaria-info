@@ -1,16 +1,9 @@
 /* ==========================================================================
-   Καλαμαριά-info — style.css v3
-   Παλέτα: η αρχική «Αργώ / Αιγαίο». Κόκκινο Δήμου ΜΟΝΟ στην κορυφή και στον
-   συναγερμό. Όλη η ιεραρχία γίνεται με φωτεινότητα, όχι με απόχρωση.
-
-   v3:
-   1. Διόρθωση αντίθεσης: --on-dark-weak μένει ΑΝΟΙΧΤΟ και στα δύο themes.
-      Το --grad-now δεν φτάνει πια στο sea-600 (ήταν 3.74:1 στο light).
-   2. Το κόκκινο περιορίζεται σε .app-header και .alert-card.critical.
-   3. Απορροφά ΟΛΟ το CSS που ήταν μέσα στην app.js (chips, αφίξεις, ομάδες
-      κατεύθυνσης, board, νέα, ταυτότητα, splash) ώστε η JS να μικρύνει.
-   4. Χρησιμοποιεί την ΥΠΑΡΧΟΥΣΑ .alert-card αντί για παράλληλη υποδομή.
-   5. Skeleton/loading καταστάσεις, σεβασμός prefers-reduced-motion.
+   Καλαμαριά-info — style.css v3.1 (πλήρες)
+   Παλέτα «Αργώ / Αιγαίο». Κόκκινο Δήμου ΜΟΝΟ στην κορυφή και στον συναγερμό.
+   Όλη η ιεραρχία με φωτεινότητα, όχι με απόχρωση.
+   Περιλαμβάνει: διορθώσεις αντίθεσης, όλα τα components, τοπικές γραμμές,
+   ένδειξη επόμενης ημέρας, κατάσταση «Αναμένεται».
    ========================================================================== */
 
 :root {
@@ -23,7 +16,6 @@
   --danger-600:#C0392B; --danger-700:#B91C1C; --danger-100:#FBE3DF;
   --info-600:#0E6BA8; --info-100:#DCEBF7;
 
-  /* σημασιολογικά (light) */
   --bg:#F2F7F5; --surface:#FFFFFF; --surface-2:#E8F1EE; --surface-3:#DCE9E5; --sand:#F6EFE2;
   --t-strong:#10262B; --t-body:#33555C; --t-muted:#5E7A80;
   --accent-text:#0F5B4F; --accent-2:#0E6BA8; --temp:#0B3C49; --brass-text:#8A6210;
@@ -34,10 +26,8 @@
   --overlay:rgba(255,255,255,.90); --scrim:rgba(4,31,38,.55);
   --chip-bg:#D7EFE7; --chip-text:#0B3C49;
 
-  /* ΑΝΟΙΧΤΟ κείμενο πάνω σε σκούρο — ίδιο και στα δύο themes */
   --on-dark:#F1FAF6; --on-dark-weak:#C9EDE2;
 
-  /* Κόκκινο Δήμου: μόνο κορυφή + συναγερμός */
   --muni:#A10009; --muni-mid:#6E0006; --muni-deep:#4A0004;
   --grad-top:linear-gradient(135deg,#4A0004 0%,#6E0006 45%,#A10009 100%);
   --grad-alarm:linear-gradient(150deg,#8A0008,#4A0004);
@@ -107,7 +97,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;opacity:.05;pointer-eve
 *::-webkit-scrollbar-thumb:hover{background:var(--scroll-thumb-hover)}
 :focus-visible{outline:none;box-shadow:var(--ring);border-radius:var(--r-sm)}
 
-/* ===================== ΚΟΡΥΦΗ — το μόνο κόκκινο πεδίο ===================== */
+/* ===================== ΚΟΡΥΦΗ ===================== */
 .app-header{position:fixed;top:0;left:0;right:0;z-index:60;height:calc(var(--header-h) + env(safe-area-inset-top,0px));
   padding:env(safe-area-inset-top,0px) 14px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;
   background:var(--grad-top);color:var(--on-dark);box-shadow:0 2px 14px rgba(4,31,38,.35);
@@ -373,11 +363,26 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;opacity:.05;pointer-eve
 .status-dot.red,.status-dot.cancelled{background:var(--danger-600)}
 .status-dot.boarding{background:var(--brass-400)}
 .status-dot.lastcall{background:#C2417E}
+.status-dot.expected{background:var(--sea-400)}
 .tabs-mini{display:flex;gap:6px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-pill);padding:4px;margin-bottom:12px}
 .tab-mini{flex:1;min-height:38px;border:none;border-radius:var(--r-pill);background:transparent;color:var(--t-muted);font-weight:700;font-size:.8rem;cursor:pointer;transition:background .15s,color .15s}
 .tab-mini.active{background:var(--grad-sea);color:var(--on-dark);box-shadow:var(--shadow-1)}
 .fl-legend{display:flex;flex-wrap:wrap;gap:8px 12px;margin:0 0 10px;font-size:.66rem;color:var(--t-muted)}
 .fl-legend span{display:inline-flex;align-items:center;gap:5px}
+.next-day{display:inline-block;margin-left:5px;font-size:.6rem;font-weight:800;padding:1px 5px;border-radius:var(--r-pill);background:var(--brass-100);color:var(--brass-text);vertical-align:middle}
+
+/* ===================== Τοπικές γραμμές ===================== */
+.local-lines{margin:12px 0 0;padding:10px 12px;border-radius:var(--r-md);background:var(--surface-2);border:1px solid var(--line);border-left:3px solid var(--brass-500)}
+.ll-head{display:flex;align-items:center;gap:7px;font-size:.62rem;font-weight:800;letter-spacing:.09em;color:var(--brass-text);margin-bottom:8px;flex-wrap:wrap}
+.ll-head i{width:7px;height:7px;border-radius:50%;background:var(--good-text);animation:ka-pulse 1.7s ease-in-out infinite}
+.ll-stamp{margin-left:auto;font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.02em;color:var(--t-muted)}
+.ll-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.ll-row:last-child{border-bottom:0}
+.ll-body{min-width:0;flex:1}
+.ll-name{font-size:.78rem;font-weight:600;color:var(--t-strong);line-height:1.3}
+.ll-meta{font-size:.68rem;color:var(--t-muted);margin-top:2px}
+.ll-next{color:var(--good-text);font-size:.82rem;font-variant-numeric:tabular-nums}
+.ll-tag{flex:0 0 auto;font-size:.56rem;font-weight:800;letter-spacing:.06em;padding:2px 7px;border-radius:var(--r-pill);background:var(--warn-100);color:var(--warn-text)}
 
 /* ===================== Διαδρομές ===================== */
 .route-inputs{display:grid;gap:10px}
@@ -504,7 +509,7 @@ body.modal-open{overflow:hidden}
 .nav-item.active::before{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);width:34px;height:3px;border-radius:0 0 3px 3px;background:var(--grad-brass)}
 .nav-item:active{transform:scale(.94)}
 
-/* ===================== lines-modal: διορθώσεις αντίθεσης ===================== */
+/* ===================== lines-modal ===================== */
 .lm-stop.in-k .lm-name{color:var(--accent-text)}
 .lm-tag{background:var(--ok-100)!important;color:var(--good-text)!important}
 .lm-msg{background:var(--warn-100)!important;border-color:var(--warn-text)!important;color:var(--warn-text)!important}
@@ -530,11 +535,14 @@ body.modal-open{overflow:hidden}
   .modal-content{border-radius:var(--r-lg);border-bottom:1px solid var(--line-strong);max-height:76vh}
   .bottom-nav{left:50%;transform:translateX(-50%);max-width:var(--max-w);border-radius:var(--r-lg) var(--r-lg) 0 0;border-left:1px solid var(--line-strong);border-right:1px solid var(--line-strong)}
 }
+
+/* ===================== Reduced motion ===================== */
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
   body::before{animation:none}
   .arr-live-tag i{animation:none}
   .badge-dot{animation:none}
-   .next-day{display:inline-block;margin-left:5px;font-size:.6rem;font-weight:800;padding:1px 5px;border-radius:999px;background:var(--brass-100);color:var(--brass-text);vertical-align:middle}
+  .ll-head i{animation:none}
+  .refresh-btn.busy svg{animation:none}
 }
