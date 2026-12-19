@@ -1,15 +1,11 @@
-/* Καλαμαριά-info — js/transit.js v2
- * Λεωφορεία με ταυτότητα στάσης από ΟΣΕΘ (worker v1.17+).
- *
- * Νέο στη v2 — ΖΩΝΤΑΝΕΣ ΤΟΠΙΚΕΣ ΓΡΑΜΜΕΣ:
- *   Οι 06A/06B/07T/04A/04B/04E/04M έχουν live στην τηλεματική ΟΑΣΘ
- *   (επαληθευμένο: αφίξεις «6B» σε ΠΑΛΙΟ ΔΗΜΑΡΧΕΙΟ / ΤΑΧΥΔΡΟΜΕΙΟ).
- *   Εμφανίζονται σε ξεχωριστή ενότητα με επόμενη άφιξη ΚΑΙ ζωντανή θέση
- *   οχήματος από το dedomeno (/api/oasth/nearby), ανά 60" και μόνο όταν
- *   η καρτέλα είναι ορατή — σεβασμός στα όρια των API.
- *
- * Διατηρούνται: επιλογή με κωδικό, αφίξεις πρώτα, διατήρηση προηγούμενων
- * δεδομένων, ρητές καταστάσεις, τελευταία αναχώρηση, φωνή, αγαπημένες.
+/* Καλαμαριά-info — js/transit.js v3
+ * Κάρτα λεωφορείων: ΤΡΙΑ ορατά επίπεδα αντί έξι.
+ *   1. Επιλογή στάσης (chips: όνομα + δρόμος, χωρίς απόσταση)
+ *   2. Κεφαλίδα (όνομα, δρόμος, ★ αγαπημένη) + απόσταση/περπάτημα
+ *   3. ΑΦΙΞΕΙΣ ως κύριο περιεχόμενο (ή ρητή κατάσταση + τελευταία αναχώρηση)
+ *   4. Κλειστό «Λεπτομέρειες στάσης»: τοπικές γραμμές ζωντανά, απέναντι στάση, φωνή
+ * Καταργήθηκαν οι ομάδες κατεύθυνσης (τρίτη επανάληψη των ίδιων γραμμών).
+ * Η φωνή ενεργοποιείται ΜΟΝΟ αν υπάρχει ελληνική μηχανή ομιλίας.
  */
 (function (root) {
   'use strict';
@@ -23,36 +19,26 @@
   var localLive = {};
   var localAt = null;
   var renderSig = '';
+  var moreOpen = false;
 
   var LOCAL_CODES = { '6A': 1, '6B': 1, '7T': 1, '4A': 1, '4B': 1, '4E': 1, '4M': 1 };
-
   var STREET_BY_DIR = {
     'ιερα μητροπολη ν κρηνησ και καλαμαριασ': { E: 'Χηλής', W: 'Κερασούντος' }
   };
 
-  function nameKey(s) {
-    return KA.normGr(s).replace(/\./g, '').replace(/\s+/g, ' ').trim();
-  }
+  function nameKey(s) { return KA.normGr(s).replace(/\./g, '').replace(/\s+/g, ' ').trim(); }
   function streetOf(stop) {
     var m = STREET_BY_DIR[nameKey(stop.stopName)];
     var dirs = stop.dirs || [];
     if (m && dirs.length === 1) return m[dirs[0]] || '';
     return '';
   }
-  function suffixOf(stop) {
-    return streetOf(stop) || stop.label_suffix || '';
-  }
+  function suffixOf(stop) { return streetOf(stop) || stop.label_suffix || ''; }
   function dirLabel(c) {
     if (c === 'E') return 'Ανατολικά';
     if (c === 'W') return 'Κέντρο';
     if (c === 'C') return 'κυκλική';
     return '—';
-  }
-  function groupLabel(c) {
-    if (c === 'E') return 'Προς Ανατολικά';
-    if (c === 'W') return 'Προς Κέντρο';
-    if (c === 'C') return 'Κυκλικές διαδρομές';
-    return 'Χωρίς κατεύθυνση';
   }
   function selectedStop() {
     var stops = KA.state.stops || [];
@@ -77,7 +63,6 @@
     return !!(v && v.classList.contains('active'));
   }
 
-  /* ---------- HTML ---------- */
   function chipHtml(s, activeCode) {
     var code = String(s.stop_code);
     var active = code === String(activeCode);
@@ -88,9 +73,8 @@
     var star = KA.isFav(code) ? '★ ' : '';
     return '<button class="stop-chip' + (active ? ' active' : '') + '" data-code="' + KA.esc(code) + '"' +
       ' aria-pressed="' + (active ? 'true' : 'false') + '" title="' + KA.esc(s.stopName) + '">' +
-      '<span class="nm">' + KA.esc(star + KA.shortName(s.stopName, 20)) + '</span>' +
-      (suf ? '<span class="st">' + KA.esc(suf) + '</span>' : '') + mark +
-      '<span class="dir">' + Math.round(s.distance || 0) + 'μ</span></button>';
+      '<span class="nm">' + KA.esc(star + KA.shortName(s.stopName, 22)) + '</span>' +
+      (suf ? '<span class="st">' + KA.esc(suf) + '</span>' : '') + mark + '</button>';
   }
 
   function arrivalRow(a) {
@@ -116,14 +100,12 @@
       return '<strong>' + KA.esc(t) + (nd[k] ? ' (+1)' : '') + '</strong> ' + KA.esc(dirLabel(k));
     }).filter(Boolean);
     if (!parts.length) return '';
-    return '<p class="last-bus">Τελευταία αναχώρηση: ' + parts.join(' · ') +
-      ' <span>· κατά πρόγραμμα</span></p>';
+    return '<p class="last-bus">Τελευταία αναχώρηση: ' + parts.join(' · ') + ' <span>· κατά πρόγραμμα</span></p>';
   }
 
   function stateBlock(kind, title, detail, retry) {
-    return '<div class="arr-state ' + kind + '"><div><b>' + KA.esc(title) + '</b>' +
-      KA.esc(detail) + (retry ? '<br><button class="arr-retry" data-retry="1">Ανανέωση</button>' : '') +
-      '</div></div>';
+    return '<div class="arr-state ' + kind + '"><div><b>' + KA.esc(title) + '</b>' + KA.esc(detail) +
+      (retry ? '<br><button class="arr-retry" data-retry="1">Ανανέωση</button>' : '') + '</div></div>';
   }
 
   function arrivalsHtml(s) {
@@ -136,45 +118,20 @@
         'Η στάση δεν έχει αντιστοιχισμένο κωδικό τηλεματικής. Δες την απέναντι στάση.', false) + lastBusHtml(s);
     }
     if (st === 'empty' || !(s.arrivals || []).length) {
-      return stateBlock('none', 'Δεν υπάρχει ζωντανή άφιξη τώρα',
-        'Δεν δηλώνεται όχημα σε προσέγγιση.', true) + lastBusHtml(s);
+      return stateBlock('none', 'Δεν υπάρχει ζωντανή άφιξη τώρα', 'Δεν δηλώνεται όχημα σε προσέγγιση.', true) + lastBusHtml(s);
     }
     var arr = s.arrivals.slice().sort(function (a, b) { return a.minutes - b.minutes; });
-    return '<div class="arr-live-tag"><i></i>ΖΩΝΤΑΝΕΣ ΑΦΙΞΕΙΣ</div>' +
-      arr.map(arrivalRow).join('') + lastBusHtml(s);
-  }
-
-  function groupsHtml(s) {
-    var lines = s.lines || [];
-    if (!lines.length) return '';
-    var buckets = { W: [], E: [], C: [], U: [] };
-    lines.forEach(function (l) {
-      var c = l.circular ? 'C' : (l.compass === 'E' || l.compass === 'W' ? l.compass : 'U');
-      buckets[c].push(l);
-    });
-    var order = ['W', 'E', 'C', 'U'].filter(function (k) { return buckets[k].length; });
-    if (!order.length) return '';
-    return '<div class="dir-groups">' + order.map(function (k) {
-      var chips = buckets[k].map(function (l) {
-        var sparse = (l.trips != null && l.trips <= 3) ? '<span class="sparse-tag">αραιά</span>' : '';
-        return '<span class="sl-chip"><b>' + KA.esc(l.line) + '</b>' +
-          KA.esc(KA.shortName(l.toward || '', 26)) + sparse + '</span>';
-      }).join('');
-      return '<div class="dir-group ' + k + '"><span class="dg-label">' +
-        KA.esc(groupLabel(k)) + '</span><span class="dg-lines">' + chips + '</span></div>';
-    }).join('') + '</div>';
+    return '<div class="arr-live-tag"><i></i>ΖΩΝΤΑΝΕΣ ΑΦΙΞΕΙΣ</div>' + arr.map(arrivalRow).join('') + lastBusHtml(s);
   }
 
   function localHtml(s) {
     var lines = (s.lines || []).filter(function (l) { return LOCAL_CODES[KA.normLine(l.line)]; });
     if (!lines.length) return '';
-    var seen = {};
-    var uniq = [];
+    var seen = {}, uniq = [];
     lines.forEach(function (l) {
       var k = KA.normLine(l.line);
       if (seen[k]) return;
-      seen[k] = 1;
-      uniq.push(l);
+      seen[k] = 1; uniq.push(l);
     });
     var arr = s.arrivals || [];
     var rows = uniq.map(function (l) {
@@ -191,14 +148,12 @@
       if (!bits.length) bits.push('κανένα όχημα σε προσέγγιση');
       var name = l.circular ? ('Κυκλική · ' + (l.toward || 'τοπική διαδρομή')) : (l.toward || 'τοπική διαδρομή');
       var sparse = (l.trips != null && l.trips <= 3) ? '<span class="ll-tag">αραιά</span>' : '';
-      return '<div class="ll-row">' +
-        '<span class="line-badge">' + KA.esc(l.line) + '</span>' +
+      return '<div class="ll-row"><span class="line-badge">' + KA.esc(l.line) + '</span>' +
         '<div class="ll-body"><div class="ll-name">' + KA.esc(KA.shortName(name, 40)) + '</div>' +
         '<div class="ll-meta">' + bits.join(' · ') + '</div></div>' + sparse + '</div>';
     }).join('');
     var stamp = localAt ? '<span class="ll-stamp">θέσεις ' + KA.esc(KA.hhmmAthens(new Date(localAt))) + '</span>' : '';
-    return '<div class="local-lines"><div class="ll-head"><i></i>ΤΟΠΙΚΕΣ ΓΡΑΜΜΕΣ · ΖΩΝΤΑΝΑ' + stamp + '</div>' +
-      rows + '</div>';
+    return '<div class="local-lines"><div class="ll-head"><i></i>ΤΟΠΙΚΕΣ ΓΡΑΜΜΕΣ · ΖΩΝΤΑΝΑ' + stamp + '</div>' + rows + '</div>';
   }
 
   function twinHtml(s) {
@@ -211,6 +166,24 @@
     var live = twin && twin.arrivals_status === 'live' ? ' (με ζωντανές αφίξεις)' : '';
     return '<p class="twin-hint">Άλλη στάση ίδιου ονόματος: <b>' + KA.esc(label) + '</b>' + KA.esc(live) +
       ' <button class="twin-btn" data-code="' + KA.esc(String(s.twin)) + '">Εναλλαγή</button></p>';
+  }
+
+  function voiceHtml() {
+    var vi = KA.state.voice || { supported: false, greek: false, name: null };
+    var note, disabled = '';
+    if (!vi.supported) {
+      disabled = ' disabled';
+      note = 'Η συσκευή δεν υποστηρίζει ανάγνωση κειμένου.';
+    } else if (!vi.greek) {
+      disabled = ' disabled';
+      note = 'Δεν βρέθηκε ελληνική φωνή στη συσκευή. Χρειάζεται εγκατεστημένη ελληνική μηχανή ομιλίας — αλλιώς τα ελληνικά διαβάζονται με αγγλική προφορά.';
+    } else {
+      note = 'Φωνή: ' + KA.esc(vi.name || 'ελληνικά');
+    }
+    return '<button class="voice-btn" data-voice="1" aria-pressed="false"' + disabled + '>' +
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
+      '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>' +
+      'Διάβασέ τις</button><p class="voice-note">' + note + '</p>';
   }
 
   function render() {
@@ -231,31 +204,32 @@
     if (!s) return;
     if (String(KA.state.selected) !== String(s.stop_code)) KA.set({ selected: String(s.stop_code) });
 
-    var sig = JSON.stringify([s.stop_code, s.arrivals, s.arrivals_status, s.fetchedAt, localLive, KA.favs()]);
+    var vi = KA.state.voice || {};
+    var sig = JSON.stringify([s.stop_code, s.arrivals, s.arrivals_status, s.fetchedAt,
+      localLive, KA.favs(), vi.greek, vi.name, moreOpen]);
     if (sig === renderSig) return;
     renderSig = sig;
 
     var ordered = orderStops(stops);
     var suf = suffixOf(s);
-    var walk = KA.walkMin(s.distance || 0);
     var fav = KA.isFav(s.stop_code);
+    var dist = Math.round(s.distance || 0);
 
     var head = '<div class="stop-head"><span class="nm">' + KA.esc(s.stopName) +
       (suf ? '<span class="stop-street">' + KA.esc(suf) + '</span>' : '') + '</span>' +
-      '<span class="ds">' + Math.round(s.distance || 0) + ' μ · ' + walk + '′ περπάτημα</span></div>';
+      '<button class="twin-btn fav-inline" data-fav="' + KA.esc(String(s.stop_code)) + '"' +
+      ' aria-pressed="' + (fav ? 'true' : 'false') + '" aria-label="Αγαπημένη στάση">' +
+      (fav ? '★' : '☆') + '</button></div>' +
+      '<p class="helper-text stop-meta">' + dist + ' μ · ' + KA.walkMin(s.distance || 0) + '′ περπάτημα</p>';
 
-    var voice = '<button class="voice-btn" data-voice="1" aria-pressed="false">' +
-      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
-      '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>' +
-      'Διάβασέ τις</button>';
-    var favBtn = '<button class="voice-btn" data-fav="' + KA.esc(String(s.stop_code)) + '" aria-pressed="' +
-      (fav ? 'true' : 'false') + '">' + (fav ? '★ Αγαπημένη' : '☆ Αγαπημένη') + '</button>';
+    var inner = localHtml(s) + twinHtml(s) + voiceHtml();
 
     host.innerHTML =
       '<div class="stop-chips">' + ordered.map(function (x) { return chipHtml(x, s.stop_code); }).join('') + '</div>' +
-      head + twinHtml(s) + arrivalsHtml(s) + localHtml(s) +
-      '<div class="now-actions">' + voice + favBtn + '</div>' +
-      groupsHtml(s);
+      head + arrivalsHtml(s) +
+      '<details class="stop-more"' + (moreOpen ? ' open' : '') + '>' +
+      '<summary>Λεπτομέρειες στάσης</summary>' +
+      '<div class="stop-more-body">' + inner + '</div></details>';
 
     KA.stamp(document.getElementById('oasth-updated'), s.fetchedAt, { stale: KA.ageMin(s.fetchedAt) > 5 });
     bind(host);
@@ -284,14 +258,21 @@
   }
 
   function bind(host) {
-    KA.$$('.stop-chip, .twin-btn', host).forEach(function (b) {
+    KA.$$('.stop-chip, .twin-btn[data-code]', host).forEach(function (b) {
       b.addEventListener('click', function () { T.select(b.dataset.code); });
     });
     KA.$$('[data-retry]', host).forEach(function (b) {
       b.addEventListener('click', function () { T.pollSelected(true); T.loadLocal(); });
     });
+    var det = KA.$('details.stop-more', host);
+    if (det) {
+      det.addEventListener('toggle', function () {
+        moreOpen = det.open;
+        renderSig = '';
+      });
+    }
     var v = KA.$('[data-voice]', host);
-    if (v) {
+    if (v && !v.disabled) {
       v.addEventListener('click', function () {
         var s = selectedStop();
         if (!s) return;
@@ -302,16 +283,13 @@
     var f = KA.$('[data-fav]', host);
     if (f) {
       f.addEventListener('click', function () {
-        var on = KA.toggleFav(f.dataset.fav);
-        f.setAttribute('aria-pressed', on ? 'true' : 'false');
-        f.textContent = on ? '★ Αγαπημένη' : '☆ Αγαπημένη';
+        KA.toggleFav(f.dataset.fav);
         renderSig = '';
         render();
       });
     }
   }
 
-  /* ---------- δεδομένα ---------- */
   function loadAll() {
     if (busy) return Promise.resolve();
     busy = true;
@@ -398,7 +376,5 @@
     });
   };
 
-  KA.sub(function () {
-    if (viewActive()) render();
-  });
+  KA.sub(function () { if (viewActive()) render(); });
 })(window);
