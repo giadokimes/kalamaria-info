@@ -1,9 +1,9 @@
-/* Καλαμαριά-info — service worker v45
+/* Καλαμαριά-info — service worker v46
  * v42: αφαιρέθηκε το logo-kalamaria.png από το precache (265 KB, δεν χρησιμοποιείται).
  * Στρατηγική: HTML/JS/CSS/data indexes -> network-first· shards -> SWR· εικόνες -> cache-first.
  */
 
-const VERSION = 'v45';
+const VERSION = 'v46';
 const CACHE_PREFIX = 'kalamaria-info-';
 const CACHE_NAME = CACHE_PREFIX + VERSION;
 const KEEP_GENERATIONS = 2;
@@ -22,6 +22,7 @@ const SHELL = [
   './js/city.js',
   './js/services.js',
   './js/boot.js',
+  './js/shell.js',
   './geo/kalamaria-geo.json',
   './icon-192.png',
   './icon-512.png',
