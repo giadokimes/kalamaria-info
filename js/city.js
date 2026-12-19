@@ -1,4 +1,4 @@
-/* Καλαμαριά-info — js/city.js v1
+/* Καλαμαριά-info — js/city.js v1.1
  * Κίνηση, καιρός, «Τώρα», Μετρό, banner κίνησης, ΕΚΤΑΚΤΟ, ειδοποιήσεις.
  * Χρησιμοποιεί την ΥΠΑΡΧΟΥΣΑ alert-card του HTML — καμία παράλληλη υποδομή.
  */
@@ -164,7 +164,10 @@
           st.className = 'timestamp';
           meta.appendChild(st);
         }
-        KA.stamp(st, c.time, {});
+        var wt = String(c.time || '');
+        var wm = wt.match(/T(\d{2}:\d{2})/);
+        st.textContent = wm ? ('\u03b5\u03bd\u03b7\u03bc. ' + wm[1]) : '\u2014';
+        st.classList.remove('stale');
       }
       KA.set({ weather: { temp: Math.round(c.temperature_2m) + '°', text: w.text } });
       C.renderNow();
