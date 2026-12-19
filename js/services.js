@@ -1,4 +1,4 @@
-/* Καλαμαριά-info — js/services.js v4
+/* Καλαμαριά-info — js/services.js v5
  * Νέα, εφημερίες, πτήσεις, διαδρομές, διεύθυνση εργασίας.
  *
  * Νέο στη v4 — ΕΙΔΗΣΕΙΣ:
@@ -267,10 +267,28 @@
   };
 
   /* ---------- Διαδρομές ---------- */
-  function showResult(host, r, label) {
+  function showResult(host, r, label, fromLabel) {
     host.innerHTML = '<div class="route-result"><div class="big">' + r.time_min + ' λεπτά</div>' +
       '<div class="sub">' + KA.esc(String(r.distance_km)) + ' χλμ</div>' +
-      '<div class="lbl">' + KA.esc(label) + '</div></div>';
+      '<div class="lbl">' + KA.esc(fromLabel || 'Η τοποθεσία μου') + ' → ' + KA.esc(label) + '</div>' +
+      '<div class="sub">χρόνος οδήγησης με τρέχουσα κίνηση</div></div>';
+  }
+  function originFromField() {
+    var el = document.getElementById('route-from');
+    var v = (el && el.value || '').trim();
+    var p = KA.state.pos;
+    if (!v || normQ(v) === 'Η ΤΟΠΟΘΕΣΙΑ ΜΟΥ') {
+      return Promise.resolve({ lat: p.lat, lon: p.lng, label: 'Η τοποθεσία μου' });
+    }
+    var poi = resolvePoi(v);
+    if (poi) return Promise.resolve({ lat: poi.lat, lon: poi.lon, label: poi.name });
+    return KA.get('/api/geocode?q=' + encodeURIComponent(v) + '&lat=' + p.lat + '&lon=' + p.lng + '&radius=15000')
+      .then(function (r) {
+        if (r.ok && r.data && r.data.success) {
+          return { lat: r.data.lat, lon: r.data.lon, label: r.data.address || v };
+        }
+        return null;
+      });
   }
   function calcTo(dest, label) {
     var card = document.getElementById('route-result-card');
@@ -278,11 +296,16 @@
     if (!card || !host) return Promise.resolve();
     card.hidden = false;
     host.innerHTML = '<p class="loading-text">Υπολογισμός...</p>';
-    var p = KA.state.pos;
-    return KA.get('/api/route-single?startLat=' + p.lat + '&startLng=' + p.lng +
-      '&endLat=' + dest.lat + '&endLng=' + dest.lon).then(function (r) {
-      if (r.ok && r.data && r.data.success) showResult(host, r.data, label);
-      else host.innerHTML = '<div class="empty-state">Αδυναμία υπολογισμού διαδρομής.</div>';
+    return originFromField().then(function (org) {
+      if (!org) {
+        host.innerHTML = '<div class="empty-state">Δεν βρέθηκε η αφετηρία. Γράψε «Η τοποθεσία μου» ή έναν γνωστό προορισμό.</div>';
+        return;
+      }
+      return KA.get('/api/route-single?startLat=' + org.lat + '&startLng=' + org.lon +
+        '&endLat=' + dest.lat + '&endLng=' + dest.lon).then(function (r) {
+        if (r.ok && r.data && r.data.success) showResult(host, r.data, label, org.label);
+        else host.innerHTML = '<div class="empty-state">Αδυναμία υπολογισμού διαδρομής.</div>';
+      });
     });
   }
   S.initRoutes = function () {
