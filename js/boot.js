@@ -1,5 +1,11 @@
-/* Καλαμαριά-info — js/boot.js v1
- * Εκκίνηση, πλοήγηση, PWA, ταυτότητα. Δεν περιέχει λογική πεδίων.
+/* Καλαμαριά-info — js/boot.js v1.1
+ * Εκκίνηση, πλοήγηση, PWA, ταυτότητα.
+ *
+ * Νέο στη v1.1 — ΒΑΡΟΣ ΕΙΚΟΝΩΝ:
+ *   Η κεφαλίδα δεν κατεβάζει πια PNG 265 KB· χρησιμοποιεί το inline SVG του
+ *   style.css (0 bytes). Splash και κάρτα ταυτότητας χρησιμοποιούν τα υπάρχοντα
+ *   icon-192 (24 KB) και icon-512 (47 KB), το δεύτερο με lazy loading.
+ *   Τα logo-kalamaria*.png δεν χρειάζονται πια και μπορούν να διαγραφούν.
  */
 (function (root) {
   'use strict';
@@ -92,45 +98,27 @@
   }
 
   function initBrand() {
-    var left = KA.$('.header-left');
-    if (left && !document.getElementById('ka-logo')) {
-      var wrap = document.createElement('span');
-      wrap.id = 'ka-logo';
-      wrap.className = 'ka-logo';
-      var img = document.createElement('img');
-      img.className = 'ka-logo-img';
-      img.src = 'logo-kalamaria.png';
-      img.alt = 'Καλαμαριά-info';
-      img.decoding = 'async';
-      img.addEventListener('load', function () { wrap.classList.add('has-img'); });
-      img.addEventListener('error', function () { wrap.classList.remove('has-img'); });
-      var mono = document.createElement('span');
-      mono.className = 'ka-logo-mono';
-      mono.setAttribute('aria-hidden', 'true');
-      mono.textContent = 'Κ';
-      wrap.appendChild(img);
-      wrap.appendChild(mono);
-      left.insertBefore(wrap, left.firstChild);
-      document.body.classList.add('ka-has-logo');
-    }
     var more = document.getElementById('view-more');
-    if (more && !document.getElementById('ka-brand')) {
-      var box = document.createElement('div');
-      box.id = 'ka-brand';
-      box.className = 'ka-brand';
-      var im = document.createElement('img');
-      im.src = 'logo-kalamaria-512.png';
-      im.alt = 'Έμβλημα Καλαμαριά-info';
-      im.addEventListener('error', function () { im.style.display = 'none'; });
-      var t = document.createElement('div');
-      t.className = 'kb-t';
-      t.innerHTML = '<b>Καλαμαριά-info</b>' +
-        '<span>Οδηγός πόλης για την Καλαμαριά. Μετρό, λεωφορεία, κίνηση, εφημερίες, πτήσεις.</span>' +
-        '<em>ΕΚΔΟΣΗ ' + KA.esc(KA.version) + '</em>';
-      box.appendChild(im);
-      box.appendChild(t);
-      more.insertBefore(box, more.firstChild);
-    }
+    if (!more || document.getElementById('ka-brand')) return;
+    var box = document.createElement('div');
+    box.id = 'ka-brand';
+    box.className = 'ka-brand';
+    var im = document.createElement('img');
+    im.src = 'icon-512.png';
+    im.alt = 'Έμβλημα Καλαμαριά-info';
+    im.loading = 'lazy';
+    im.decoding = 'async';
+    im.width = 72;
+    im.height = 72;
+    im.addEventListener('error', function () { im.style.display = 'none'; });
+    var t = document.createElement('div');
+    t.className = 'kb-t';
+    t.innerHTML = '<b>Καλαμαριά-info</b>' +
+      '<span>Οδηγός πόλης για την Καλαμαριά. Μετρό, λεωφορεία, κίνηση, εφημερίες, πτήσεις.</span>' +
+      '<em>ΕΚΔΟΣΗ ' + KA.esc(KA.version) + '</em>';
+    box.appendChild(im);
+    box.appendChild(t);
+    more.insertBefore(box, more.firstChild);
   }
 
   function initPWA() {
@@ -158,14 +146,18 @@
     var inner = document.createElement('div');
     inner.className = 'ka-splash-in';
     var img = document.createElement('img');
-    img.src = 'logo-kalamaria-512.png';
+    img.src = 'icon-192.png';
     img.alt = '';
+    img.width = 128;
+    img.height = 128;
     img.addEventListener('error', function () { img.style.display = 'none'; });
     var b = document.createElement('b');
     b.textContent = 'Καλαμαριά-info';
     var sp = document.createElement('span');
     sp.textContent = 'Για την Καλαμαριά';
-    inner.appendChild(img); inner.appendChild(b); inner.appendChild(sp);
+    inner.appendChild(img);
+    inner.appendChild(b);
+    inner.appendChild(sp);
     el.appendChild(inner);
     document.body.appendChild(el);
     requestAnimationFrame(function () { el.classList.add('in'); });
