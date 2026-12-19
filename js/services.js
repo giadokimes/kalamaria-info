@@ -1,11 +1,10 @@
-/* Καλαμαριά-info — js/services.js v3
+/* Καλαμαριά-info — js/services.js v4
  * Νέα, εφημερίες, πτήσεις, διαδρομές, διεύθυνση εργασίας.
  *
- * Διόρθωση από v2 — σημασιολογία κατάστασης πτήσης:
- *   μελλοντική (προγρ. ώρα > τώρα)  -> «Προγραμματισμένη»
- *   ώρα πέρασε, χωρίς επιβεβαίωση   -> «Αναμένεται» (αφίξεις) / «Αναχώρησε» (αναχωρήσεις)
- *   ρητή κατάσταση από το SKG       -> χρησιμοποιείται αυτούσια
- * Δεν συμπεραίνουμε «Προσγειώθηκε» χωρίς επιβεβαίωση.
+ * Νέο στη v4 — ΕΙΔΗΣΕΙΣ:
+ *   Καθαρός τίτλος (κόψιμο στο «HH:MM HH/MM/YYYY» αν έρθει παλιά μορφή από cache),
+ *   ημερομηνία «Σήμερα / Χθες / ΗΗ/ΜΜ» ώστε να φαίνεται αμέσως η φρεσκάδα,
+ *   υπότιτλος όταν υπάρχει, και απόρριψη άρθρων άνω των 14 ημερών.
  */
 (function (root) {
   'use strict';
@@ -48,15 +47,44 @@
         '<span class="nl-ico">' + ICO_LINK + '</span><span><b>' + KA.esc(l[0]) + '</b><small>' + KA.esc(l[1]) + '</small></span></a>';
     }).join('') + '</div>';
   }
+  function cleanTitle(t) {
+    var s = String(t || '').replace(/\s+/g, ' ').trim();
+    var m = s.match(/\d{1,2}:\d{2}\s+\d{1,2}\/\d{1,2}\/\d{4}/);
+    if (m && m.index > 10) s = s.slice(0, m.index).trim();
+    return s;
+  }
+  function athensYmd(d) {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Athens', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(d);
+  }
+  function newsDate(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    var today = athensYmd(new Date());
+    var yest = athensYmd(new Date(Date.now() - 86400000));
+    var day = athensYmd(d);
+    var hm = KA.hhmmAthens(d);
+    if (day === today) return 'Σήμερα ' + hm;
+    if (day === yest) return 'Χθες ' + hm;
+    return d.toLocaleDateString('el-GR', { day: '2-digit', month: '2-digit' }) + ' ' + hm;
+  }
   S.loadNews = function () {
     var c = document.getElementById('news-content');
     if (!c) return Promise.resolve();
     if (!KA.state.news) c.innerHTML = '<p class="loading-text">Φόρτωση νέων...</p>';
     return KA.get('/api/news').then(function (r) {
       var d = r.data || {};
-      var items = Array.isArray(d.items) ? d.items.filter(function (i) { return i && i.title && i.date; }) : [];
+      var raw = Array.isArray(d.items) ? d.items : [];
+      var limit = Date.now() - 14 * 86400000;
+      var items = raw.filter(function (i) {
+        return i && i.title && i.date && Date.parse(i.date) >= limit;
+      }).map(function (i) {
+        return { title: cleanTitle(i.title), link: i.link, date: i.date, summary: i.summary || '' };
+      }).filter(function (i) { return i.title.length >= 12; });
       items.sort(function (a, b) { return Date.parse(b.date) - Date.parse(a.date); });
       KA.set({ news: { items: items, source: d.source || '' } });
+
       if (!items.length) {
         c.innerHTML = '<div class="news-stale">Δεν υπάρχουν πρόσφατα άρθρα αυτή τη στιγμή.' +
           (r.error ? ' (' + KA.esc(r.error) + ')' : '') + '</div>' + linksHtml();
@@ -67,13 +95,14 @@
       var html = '';
       if (stale) {
         html += '<div class="news-stale">Τελευταία δημοσίευση ' +
-          new Date(newest).toLocaleDateString('el-GR') + '. Η ροή δεν έχει φρέσκα άρθρα.</div>';
+          new Date(newest).toLocaleDateString('el-GR') + '. Η ροή δεν έχει νεότερα άρθρα.</div>';
       }
-      if (d.source) html += '<p class="news-src">Πηγή: ' + KA.esc(d.source) + '</p>';
+      html += '<p class="news-src">Πηγή: ' + KA.esc(d.source || '—') + ' · ' + items.length + ' άρθρα</p>';
       html += items.slice(0, 12).map(function (i) {
         return '<article class="news-card"><a href="' + KA.safeUrl(i.link) + '" target="_blank" rel="noopener">' +
           '<h3 class="news-title">' + KA.txt(i.title) + '</h3>' +
-          '<div class="news-meta">' + new Date(i.date).toLocaleDateString('el-GR') + '</div></a></article>';
+          (i.summary ? '<p class="helper-text">' + KA.txt(i.summary) + '</p>' : '') +
+          '<div class="news-meta">' + KA.esc(newsDate(i.date)) + '</div></a></article>';
       }).join('');
       c.innerHTML = html + linksHtml();
     });
@@ -153,10 +182,7 @@
 
   /* ---------- Πτήσεις ---------- */
   function athensYmdNum() {
-    var s = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Europe/Athens', year: 'numeric', month: '2-digit', day: '2-digit'
-    }).format(new Date());
-    return parseInt(s.replace(/-/g, ''), 10);
+    return parseInt(athensYmd(new Date()).replace(/-/g, ''), 10);
   }
   function nowKey() { return athensYmdNum() * 1440 + KA.athensParts().minutes; }
   function parseWhen(s) {
@@ -188,7 +214,6 @@
     if (/αναμεν|expected/i.test(raw)) return { label: raw, cls: 'expected' };
     if (/προγραμ|scheduled/i.test(raw)) return { label: raw, cls: 'scheduled' };
     if (raw) return { label: raw, cls: 'unknown' };
-
     var w = parseWhen(f.esti) || parseWhen(f.sched);
     var future = w ? w.key > nowK : true;
     if (future) return { label: 'Προγραμματισμένη', cls: 'scheduled' };
