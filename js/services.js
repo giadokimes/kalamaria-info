@@ -1,4 +1,4 @@
-/* Καλαμαριά-info — js/services.js v5
+/* Καλαμαριά-info — js/services.js v6
  * Νέα, εφημερίες, πτήσεις, διαδρομές, διεύθυνση εργασίας.
  *
  * Νέο στη v4 — ΕΙΔΗΣΕΙΣ:
@@ -271,7 +271,9 @@
     host.innerHTML = '<div class="route-result"><div class="big">' + r.time_min + ' λεπτά</div>' +
       '<div class="sub">' + KA.esc(String(r.distance_km)) + ' χλμ</div>' +
       '<div class="lbl">' + KA.esc(fromLabel || 'Η τοποθεσία μου') + ' → ' + KA.esc(label) + '</div>' +
-      '<div class="sub">χρόνος οδήγησης με τρέχουσα κίνηση</div></div>';
+      '<div class="sub">' + (typeof r.free_min === 'number'
+        ? ('χωρίς κίνηση ' + r.free_min + '′' + (r.delay_pct > 0 ? ' · καθυστέρηση ' + r.delay_pct + '%' : ' · χωρίς καθυστέρηση'))
+        : 'χρόνος οδήγησης με τρέχουσα κίνηση') + '</div></div>';
   }
   function originFromField() {
     var el = document.getElementById('route-from');
