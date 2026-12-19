@@ -562,3 +562,13 @@ body.modal-open{overflow:hidden}
   .refresh-btn.busy svg{animation:none}
   .stop-more>summary::before{transition:none}
 }
+
+/* ===================== Προσβασιμότητα ===================== */
+.skip-link{position:fixed;top:8px;left:8px;z-index:300;transform:translateY(-160%);
+  background:var(--grad-brass);color:var(--sea-950);font-weight:900;font-size:.82rem;
+  padding:11px 16px;border-radius:var(--r-pill);text-decoration:none;
+  box-shadow:0 8px 24px rgba(0,0,0,.45);transition:transform .18s ease}
+.skip-link:focus{transform:translateY(0)}
+.tag-low{background:var(--ok-100);color:var(--good-text)}
+main:focus{outline:none}
+.tab-content:focus{outline:none}
