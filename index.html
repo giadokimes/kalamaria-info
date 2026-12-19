@@ -255,11 +255,19 @@
 <div class="route-inputs">
 <div class="input-group">
 <label for="route-from">Από</label>
-<input type="text" id="route-from" placeholder="Η τοποθεσία μου" value="Η τοποθεσία μου" readonly>
+<input type="text" id="route-from" list="poi-list" placeholder="Η τοποθεσία μου" value="Η τοποθεσία μου" autocomplete="off">
+<datalist id="poi-list">
+<option value="Η τοποθεσία μου"></option>
+<option value="Κέντρο"></option>
+<option value="Αεροδρόμιο"></option>
+<option value="ΚΤΕΛ Μακεδονίας"></option>
+<option value="Δικαστήρια"></option>
+<option value="ΧΑΝΘ"></option>
+</datalist>
 </div>
 <div class="input-group">
 <label for="route-to">Προς</label>
-<input type="text" id="route-to" placeholder="π.χ. Αριστοτέλους, Αεροδρόμιο, ΑΧΕΠΑ" autocomplete="off">
+<input type="text" id="route-to" list="poi-list" placeholder="π.χ. Αριστοτέλους, Αεροδρόμιο, ΑΧΕΠΑ" autocomplete="off">
 </div>
 <button class="primary-btn" id="btn-calc-route">Υπολογισμός</button>
 </div>
