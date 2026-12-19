@@ -45,8 +45,4 @@
 /icon-512.png
   Cache-Control: public, max-age=86400
 
-/logo-kalamaria.png
-  Cache-Control: public, max-age=86400
 
-/logo-kalamaria-512.png
-  Cache-Control: public, max-age=86400
