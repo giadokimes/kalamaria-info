@@ -1,4 +1,4 @@
-/* Καλαμαριά-info — js/city.js v1.1
+/* Καλαμαριά-info — js/city.js v1.2
  * Κίνηση, καιρός, «Τώρα», Μετρό, banner κίνησης, ΕΚΤΑΚΤΟ, ειδοποιήσεις.
  * Χρησιμοποιεί την ΥΠΑΡΧΟΥΣΑ alert-card του HTML — καμία παράλληλη υποδομή.
  */
@@ -27,6 +27,13 @@
     if (!el || !d || d.currentSpeed == null) return;
     el.textContent = Math.round(d.currentSpeed) + ' χλμ/ώ';
     el.className = 'road-speed ' + ({ low: 'good', medium: 'medium', high: 'bad' }[lvl] || 'medium');
+  }
+  function tagFor(x) {
+    var d = (x && typeof x.delay_pct === 'number') ? x.delay_pct : null;
+    if (d === null) return { text: '—', cls: 'tag-medium' };
+    if (d >= 25) return { text: 'Αυξημένη', cls: 'tag-high' };
+    if (d >= 10) return { text: 'Μέτρια', cls: 'tag-medium' };
+    return { text: 'Ομαλή', cls: 'tag-low' };
   }
   function setW(id, v) { var e = document.getElementById(id); if (e) e.style.width = v + '%'; }
   function setT(id, v) { var e = document.getElementById(id); if (e) e.textContent = v + '%'; }
@@ -100,13 +107,13 @@
             var t = document.getElementById('time-center');
             var tg = document.getElementById('tag-center');
             if (t) t.textContent = x.time_min + ' λεπτά';
-            if (tg) { tg.textContent = x.time_min > 18 ? 'Αυξημένη' : 'Μέτρια'; tg.className = 'tag ' + (x.time_min > 18 ? 'tag-high' : 'tag-medium'); }
+            if (tg) { var t1 = tagFor(x); tg.textContent = t1.text; tg.className = 'tag ' + t1.cls; }
           }
           if (isAir) {
             var t2 = document.getElementById('time-airport');
             var tg2 = document.getElementById('tag-airport');
             if (t2) t2.textContent = x.time_min + ' λεπτά';
-            if (tg2) { tg2.textContent = x.time_min > 25 ? 'Αυξημένη' : 'Μέτρια'; tg2.className = 'tag ' + (x.time_min > 25 ? 'tag-high' : 'tag-medium'); }
+            if (tg2) { var t2 = tagFor(x); tg2.textContent = t2.text; tg2.className = 'tag ' + t2.cls; }
           }
         });
       }
@@ -303,6 +310,8 @@
     var n = (KA.state.alerts || []).length + (KA.state.incidents || []).length + (KA.state.board || []).length;
     var b = document.getElementById('notif-badge');
     if (b) b.hidden = n === 0;
+    var btn = document.getElementById('btn-notifications');
+    if (btn) btn.setAttribute('aria-label', n ? ('Ειδοποιήσεις, ' + n + ' ενεργές') : 'Ειδοποιήσεις, καμία ενεργή');
   }
 
   function notifHtml() {
