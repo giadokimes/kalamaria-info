@@ -1,20 +1,27 @@
-/* Καλαμαριά-info — js/core.js v1.1
- * Κοινή στρώση: utilities, ώρα Αθήνας (24h), store, API, scheduler, φωνή, φρεσκάδα.
+/* Καλαμαριά-info — js/core.js v1.2
+ * Κοινή στρώση: utilities, ώρα Αθήνας (24h), store, API, scheduler, φωνή,
+ * φρεσκάδα, αγαπημένες — και πλέον ΜΙΑ αρχή για τη θέση.
  *
- * Νέο στη v1.1 — ΕΛΛΗΝΙΚΗ ΦΩΝΗ:
- *   Το speechSynthesis στο Android δανείζεται τη μηχανή TTS του συστήματος.
- *   Το u.lang είναι σύσταση, όχι εντολή: χωρίς ελληνική φωνή η μηχανή διαβάζει
- *   τα ελληνικά με αγγλική φωνητική. Τώρα ελέγχουμε getVoices()/voiceschanged,
- *   δένουμε ΡΗΤΑ ελληνική φωνή, και αν δεν υπάρχει δεν μιλάμε καθόλου.
+ * Διόρθωση iPhone:
+ *  - Το iOS απαιτεί αίτημα μέσα από ΠΑΤΗΜΑ χρήστη· η αυτόματη κλήση στη φόρτωση
+ *    συχνά δεν εμφανίζει prompt και δεν καλεί ποτέ callback.
+ *  - Η απόρριψη θυμάται: επιστρέφει PERMISSION_DENIED χωρίς νέα ερώτηση.
+ *  - Σε home-screen PWA η άδεια δίνεται από τις Ρυθμίσεις.
+ *  - Χωρίς HTTPS το API μπλοκάρεται.
+ *  - Το getCurrentPosition μπορεί να κρεμάσει· το watchPosition δίνει fix.
+ * Πριν: σιωπηλή επιστροφή στο κέντρο Καλαμαριάς σαν να ήταν η θέση του χρήστη.
+ * Τώρα: ρητές καταστάσεις, αίτημα με πάτημα, δικό μας ρολόι, watch fallback,
+ * έλεγχος άδειας, ηλικία τελευταίου fix, οδηγίες ανά συσκευή.
  */
 (function (root) {
   'use strict';
 
   var KA = root.KA || (root.KA = {});
-  KA.version = '3.1';
+  KA.version = '3.2';
   KA.api_base = 'https://kalamaria-api.sinoriakos.workers.dev';
   KA.pages_base = 'https://kalamaria-info.pages.dev/';
 
+  /* ---------- utilities ---------- */
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -52,6 +59,7 @@
     return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
+  /* ---------- ώρα Αθήνας ---------- */
   var DAYS = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
   function athensParts(d) {
     var parts = new Intl.DateTimeFormat('en-GB', {
@@ -82,6 +90,7 @@
     return isNaN(t) ? null : Math.round((Date.now() - t) / 60000);
   }
 
+  /* ---------- γεωμετρία ---------- */
   function distKm(a, b, c, d) {
     if (a == null || b == null || c == null || d == null) return 9999;
     var R = 6371;
@@ -98,6 +107,7 @@
   }
   function walkMin(m) { return Math.max(1, Math.round(m / 80)); }
 
+  /* ---------- τοπική μνήμη ---------- */
   var local = {
     get: function (k, def) {
       try { var v = localStorage.getItem(k); return v == null ? def : JSON.parse(v); }
@@ -107,8 +117,11 @@
     del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
 
+  /* ---------- store ---------- */
+  var CENTER = { lat: 40.5816, lng: 22.9517 };
   var state = {
-    pos: { lat: 40.5816, lng: 22.9517, inside: true, source: 'default', address: null },
+    pos: { lat: CENTER.lat, lng: CENTER.lng, inside: true, source: 'center', address: null },
+    geo: { phase: 'idle', at: null, source: 'center', accuracy: null, message: '' },
     traffic: null, weather: null, metro: null,
     stops: [], selected: local.get('ka_stop', null),
     alerts: [], incidents: [], board: [], news: null,
@@ -129,6 +142,7 @@
     return function () { subs = subs.filter(function (x) { return x !== f; }); };
   }
 
+  /* ---------- API ---------- */
   function get(path, opts) {
     opts = opts || {};
     var url = /^https?:/.test(path) ? path : KA.api_base + path;
@@ -152,6 +166,7 @@
       .then(function (res) { clearTimeout(timer); return res; });
   }
 
+  /* ---------- scheduler ---------- */
   var jobs = {};
   function start(key) {
     var j = jobs[key];
@@ -187,7 +202,7 @@
     if (el) el.textContent = text || '';
   }
 
-  /* ---------- φωνή: μόνο με ελληνική μηχανή ---------- */
+  /* ---------- φωνή ---------- */
   var voices = [];
   var speaking = false;
   function refreshVoices() {
@@ -238,6 +253,7 @@
     setTimeout(syncVoice, 1200);
   }
 
+  /* ---------- φρεσκάδα ---------- */
   var freshPromise = null;
   function freshness() {
     if (!freshPromise) {
@@ -260,6 +276,7 @@
     return '';
   }
 
+  /* ---------- αγαπημένες ---------- */
   function favs() { return local.get('ka_favs', []) || []; }
   function isFav(code) { return favs().indexOf(String(code)) >= 0; }
   function toggleFav(code) {
@@ -269,24 +286,280 @@
     return i < 0;
   }
 
-  function locate(opts) {
-    opts = opts || {};
-    if (root.KalamariaGeo && typeof root.KalamariaGeo.detect === 'function') {
-      return root.KalamariaGeo.detect({ address: !!opts.address }).then(function (r) {
-        var pos = { lat: r.lat, lng: r.lng, inside: r.inside !== false, source: r.source || 'gps', address: r.address || null };
-        set({ pos: pos });
-        return pos;
-      }).catch(function () { return state.pos; });
-    }
-    return new Promise(function (resolve) {
-      if (!navigator.geolocation) { resolve(state.pos); return; }
-      navigator.geolocation.getCurrentPosition(function (p) {
-        var pos = { lat: p.coords.latitude, lng: p.coords.longitude, inside: true, source: 'gps', address: null };
-        set({ pos: pos });
-        resolve(pos);
-      }, function () { resolve(state.pos); }, { enableHighAccuracy: false, timeout: 6000, maximumAge: 120000 });
-    });
+  /* ===================== ΤΟΠΟΘΕΣΙΑ ===================== */
+  var LS_POS = 'ka_pos_v2';
+  var MAX_AGE_OK = 10 * 60 * 1000;
+  var ua = navigator.userAgent || '';
+  var isIOS = /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var isStandalone = !!(navigator.standalone ||
+    (root.matchMedia && root.matchMedia('(display-mode: standalone)').matches));
+  var watchId = null;
+  var locBusy = false;
+  var L = KA.location = {};
+
+  function geoSet(patch) {
+    var g = Object.assign({}, state.geo, patch);
+    set({ geo: g });
+    paintLoc();
   }
+  function savedPos() {
+    var v = local.get(LS_POS, null);
+    if (!v || typeof v.lat !== 'number' || typeof v.lng !== 'number' || !v.at) return null;
+    return v;
+  }
+  function ageText(ts) {
+    if (!ts) return '';
+    var m = Math.round((Date.now() - ts) / 60000);
+    if (m < 1) return 'μόλις τώρα';
+    if (m === 1) return 'πριν 1 λεπτό';
+    if (m < 60) return 'πριν ' + m + ' λεπτά';
+    var h = Math.round(m / 60);
+    return h === 1 ? 'πριν 1 ώρα' : 'πριν ' + h + ' ώρες';
+  }
+  function applyFix(lat, lng, acc, source) {
+    var pos = { lat: lat, lng: lng, inside: true, source: source, address: null, accuracy: acc || null };
+    if (root.KalamariaGeo && typeof root.KalamariaGeo.isInside === 'function') {
+      try { pos.inside = !!root.KalamariaGeo.isInside(lat, lng); } catch (e) {}
+    }
+    set({ pos: pos });
+    local.set(LS_POS, { lat: lat, lng: lng, at: Date.now(), acc: acc || null });
+    geoSet({ phase: 'ok', at: Date.now(), source: source, accuracy: acc || null, message: '' });
+    return pos;
+  }
+  function useCenter(reason) {
+    set({ pos: { lat: CENTER.lat, lng: CENTER.lng, inside: true, source: 'center', address: null } });
+    geoSet({ source: 'center', message: reason || '' });
+  }
+  function stopWatch() {
+    if (watchId != null && navigator.geolocation) {
+      try { navigator.geolocation.clearWatch(watchId); } catch (e) {}
+      watchId = null;
+    }
+  }
+  function afterFix() {
+    if (KA.transit && KA.transit.refresh) KA.transit.refresh();
+    if (KA.city && KA.city.loadTraffic) KA.city.loadTraffic();
+    if (KA.services && KA.services.fetchWorkRoute) KA.services.fetchWorkRoute();
+  }
+  function helpText() {
+    var p = state.geo.phase;
+    if (p === 'insecure') return 'Η σελίδα δεν είναι σε HTTPS, οπότε ο browser μπλοκάρει την τοποθεσία. Άνοιξε https://kalamaria-info.pages.dev/';
+    if (p === 'unavailable') return 'Η συσκευή δεν υποστηρίζει εντοπισμό θέσης.';
+    if (p === 'denied') {
+      if (isIOS && isStandalone) return 'Ρυθμίσεις → Απόρρητο & Ασφάλεια → Υπηρεσίες τοποθεσίας → η συντόμευση της εφαρμογής → «Κατά τη χρήση». Μετά ξανάνοιξε την εφαρμογή.';
+      if (isIOS) return 'Ρυθμίσεις → Safari → Τοποθεσία → «Ερώτηση» ή «Αποδοχή». Επίσης Ρυθμίσεις → Απόρρητο → Υπηρεσίες τοποθεσίας: ενεργές. Μετά ξανάνοιξε τη σελίδα.';
+      return 'Πάτα το εικονίδιο δίπλα στη διεύθυνση και επίτρεψε την τοποθεσία. Μετά πάτα «Επανάληψη».';
+    }
+    if (p === 'timeout') return 'Δεν ήρθε σήμα έγκαιρα. Δοκίμασε κοντά σε παράθυρο ή με ενεργό GPS και πάτα «Επανάληψη».';
+    if (p === 'error') return 'Προσωρινό σφάλμα εντοπισμού. Πάτα «Επανάληψη».';
+    return '';
+  }
+
+  L.request = function () {
+    if (locBusy) return Promise.resolve(state.pos);
+    if (!root.isSecureContext && location.protocol !== 'https:' && location.hostname !== 'localhost') {
+      geoSet({ phase: 'insecure' });
+      useCenter('Χωρίς HTTPS δεν επιτρέπεται εντοπισμός.');
+      return Promise.resolve(state.pos);
+    }
+    if (!navigator.geolocation) {
+      geoSet({ phase: 'unavailable' });
+      useCenter('Η συσκευή δεν υποστηρίζει τοποθεσία.');
+      return Promise.resolve(state.pos);
+    }
+    locBusy = true;
+    geoSet({ phase: 'locating', message: '' });
+
+    return new Promise(function (resolve) {
+      var done = false;
+      var timer = null;
+      function finish(pos) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        stopWatch();
+        locBusy = false;
+        resolve(pos);
+        afterFix();
+      }
+      function ok(p) {
+        var c = p.coords || {};
+        if (typeof c.latitude !== 'number' || typeof c.longitude !== 'number') return;
+        finish(applyFix(c.latitude, c.longitude, c.accuracy, 'gps'));
+      }
+      function fail(err) {
+        if (done) return;
+        if (err && err.code === 1) {
+          done = true; clearTimeout(timer); stopWatch(); locBusy = false;
+          geoSet({ phase: 'denied' });
+          useCenter('Δεν δόθηκε άδεια τοποθεσίας.');
+          resolve(state.pos);
+          return;
+        }
+        if (watchId == null) {
+          try {
+            watchId = navigator.geolocation.watchPosition(ok, function (e2) {
+              if (e2 && e2.code === 1) fail(e2);
+            }, { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
+          } catch (e) {}
+        }
+      }
+      timer = setTimeout(function () {
+        if (done) return;
+        done = true; stopWatch(); locBusy = false;
+        var s = savedPos();
+        if (s && Date.now() - s.at < 60 * 60 * 1000) {
+          applyFix(s.lat, s.lng, s.acc, 'cache');
+          geoSet({ phase: 'timeout', message: 'Δεν ήρθε νέο σήμα· δείχνουμε την τελευταία γνωστή θέση.' });
+        } else {
+          geoSet({ phase: 'timeout' });
+          useCenter('Δεν ήρθε σήμα· δείχνουμε στάσεις κοντά στο κέντρο Καλαμαριάς.');
+        }
+        resolve(state.pos);
+      }, isIOS ? 22000 : 14000);
+      try {
+        navigator.geolocation.getCurrentPosition(ok, fail, {
+          enableHighAccuracy: isIOS,
+          maximumAge: 60000,
+          timeout: isIOS ? 20000 : 12000
+        });
+      } catch (e) { fail({ code: 2 }); }
+    });
+  };
+
+  L.useCenter = function () {
+    stopWatch();
+    geoSet({ phase: 'idle', message: '' });
+    useCenter('Επιλέχθηκε το κέντρο Καλαμαριάς.');
+    if (KA.transit && KA.transit.refresh) KA.transit.refresh();
+    return Promise.resolve(state.pos);
+  };
+
+  L.init = function () {
+    var s = savedPos();
+    if (s && Date.now() - s.at < MAX_AGE_OK) {
+      applyFix(s.lat, s.lng, s.acc, 'cache');
+      geoSet({ message: 'Τελευταία γνωστή θέση (' + ageText(s.at) + '). Πάτα «Ενημέρωση θέσης» για νέα.' });
+    } else {
+      useCenter('Δεν υπάρχει θέση. Πάτα «Ενεργοποίηση τοποθεσίας» για στάσεις κοντά σου.');
+      geoSet({ phase: 'idle' });
+    }
+    if (navigator.permissions && navigator.permissions.query) {
+      navigator.permissions.query({ name: 'geolocation' }).then(function (p) {
+        if (p.state === 'denied') { geoSet({ phase: 'denied' }); useCenter('Η άδεια τοποθεσίας είναι μπλοκαρισμένη.'); }
+        p.onchange = function () {
+          if (p.state === 'denied') { geoSet({ phase: 'denied' }); useCenter('Η άδεια τοποθεσίας είναι μπλοκαρισμένη.'); }
+        };
+      }).catch(function () {});
+    }
+    paintLoc();
+    return Promise.resolve(state.pos);
+  };
+
+  /* Δεν ζητά ποτέ άδεια χωρίς πάτημα — επιστρέφει μόνο ό,τι είναι ήδη γνωστό. */
+  function locate() {
+    var p = state.pos;
+    if (p && p.source === 'gps') return Promise.resolve(p);
+    var s = savedPos();
+    if (s && Date.now() - s.at < MAX_AGE_OK) return Promise.resolve(applyFix(s.lat, s.lng, s.acc, 'cache'));
+    return Promise.resolve(p || CENTER);
+  }
+
+  /* ---------- UI τοποθεσίας (με δικά του στυλ, χωρίς αλλαγή CSS αρχείου) ---------- */
+  function injectLocStyles() {
+    if (document.getElementById('ka-loc-styles')) return;
+    var s = document.createElement('style');
+    s.id = 'ka-loc-styles';
+    s.textContent = [
+      '.loc-bar{border:1px solid var(--line);border-left:3px solid var(--t-muted);border-radius:var(--r-md,16px);',
+      'background:var(--surface-2);padding:11px 13px;margin:0 0 12px}',
+      '.loc-bar.ok{border-left-color:var(--good-text);background:var(--ok-100)}',
+      '.loc-bar.warn{border-left-color:var(--warn-text);background:var(--warn-100)}',
+      '.loc-bar.bad{border-left-color:var(--bad-text);background:var(--danger-100)}',
+      '.loc-bar.wait{border-left-color:var(--info-text);background:var(--info-100)}',
+      '.loc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.loc-dot{width:9px;height:9px;border-radius:50%;background:var(--t-muted);flex:0 0 auto}',
+      '.loc-bar.ok .loc-dot{background:var(--good-text)}',
+      '.loc-bar.warn .loc-dot{background:var(--warn-text)}',
+      '.loc-bar.bad .loc-dot{background:var(--bad-text)}',
+      '.loc-bar.wait .loc-dot{background:var(--info-text);animation:ka-pulse 1.4s ease-in-out infinite}',
+      '.loc-label{font-size:.78rem;font-weight:800;color:var(--t-strong)}',
+      '.loc-acc{font-family:var(--mono);font-size:.64rem;color:var(--t-muted);margin-left:auto}',
+      '.loc-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}',
+      '.loc-btn{flex:1 1 auto;min-height:40px;border:1px solid var(--line-strong);border-radius:var(--r-pill,999px);',
+      'background:var(--surface);color:var(--t-strong);font-weight:800;font-size:.76rem;cursor:pointer;padding:8px 14px}',
+      '.loc-btn:active{transform:scale(.97)}',
+      '.loc-btn.ghost{background:transparent;color:var(--t-body);font-weight:700}',
+      '.loc-note{margin:8px 0 0;font-size:.7rem;line-height:1.5;color:var(--t-body)}',
+      '.loc-help{margin-top:8px}',
+      '.loc-help>summary{cursor:pointer;font-size:.7rem;font-weight:800;color:var(--t-body);list-style:none}',
+      '.loc-help>summary::-webkit-details-marker{display:none}',
+      '.loc-help>summary::before{content:"\\25B8  ";font-weight:900}',
+      '.loc-help[open]>summary::before{content:"\\25BE  "}',
+      '.loc-help p{margin:6px 0 0;font-size:.7rem;line-height:1.55;color:var(--t-body)}',
+      '@media (prefers-reduced-motion:reduce){.loc-bar.wait .loc-dot{animation:none}}'
+    ].join('');
+    document.head.appendChild(s);
+  }
+
+  function locBarHtml() {
+    var g = state.geo, p = state.pos || {};
+    var label, cls, btn;
+    if (g.phase === 'locating') { label = 'Εντοπισμός θέσης…'; cls = 'wait'; btn = 'Ακύρωση'; }
+    else if (g.phase === 'ok' && p.source === 'gps') { label = 'Θέση ενημερώθηκε ' + ageText(g.at); cls = 'ok'; btn = 'Ενημέρωση θέσης'; }
+    else if (g.phase === 'ok' && p.source === 'cache') { label = 'Τελευταία γνωστή θέση ' + ageText(g.at); cls = 'warn'; btn = 'Ενημέρωση θέσης'; }
+    else if (g.phase === 'denied') { label = 'Η τοποθεσία είναι μπλοκαρισμένη'; cls = 'bad'; btn = 'Επανάληψη'; }
+    else if (g.phase === 'timeout') { label = 'Δεν ήρθε σήμα τοποθεσίας'; cls = 'warn'; btn = 'Επανάληψη'; }
+    else if (g.phase === 'insecure') { label = 'Χρειάζεται HTTPS για τοποθεσία'; cls = 'bad'; btn = 'Επανάληψη'; }
+    else if (g.phase === 'unavailable') { label = 'Χωρίς υποστήριξη τοποθεσίας'; cls = 'bad'; btn = 'Επανάληψη'; }
+    else { label = 'Χωρίς θέση — εμφανίζεται το κέντρο Καλαμαριάς'; cls = 'warn'; btn = 'Ενεργοποίηση τοποθεσίας'; }
+    var help = helpText();
+    var acc = (g.accuracy && p.source === 'gps') ? '<span class="loc-acc">±' + Math.round(g.accuracy) + ' μ</span>' : '';
+    return '<div class="loc-bar ' + cls + '">' +
+      '<div class="loc-top"><span class="loc-dot" aria-hidden="true"></span>' +
+      '<span class="loc-label">' + esc(label) + '</span>' + acc + '</div>' +
+      '<div class="loc-actions">' +
+      '<button type="button" class="loc-btn" data-loc="go">' + esc(btn) + '</button>' +
+      '<button type="button" class="loc-btn ghost" data-loc="center">Κέντρο Καλαμαριάς</button>' +
+      '</div>' +
+      (g.message ? '<p class="loc-note">' + esc(g.message) + '</p>' : '') +
+      (help ? '<details class="loc-help"><summary>Τι να κάνω</summary><p>' + esc(help) + '</p></details>' : '') +
+      '</div>';
+  }
+
+  function paintLoc() {
+    var host = document.getElementById('view-transit');
+    if (!host) return;
+    injectLocStyles();
+    var slot = document.getElementById('loc-slot');
+    if (!slot) {
+      slot = document.createElement('div');
+      slot.id = 'loc-slot';
+      var card = host.querySelector('.card');
+      if (card && card.parentNode) card.parentNode.insertBefore(slot, card);
+      else host.appendChild(slot);
+    }
+    var html = locBarHtml();
+    if (slot.getAttribute('data-sig') === html) return;
+    slot.setAttribute('data-sig', html);
+    slot.innerHTML = html;
+    var go = slot.querySelector('[data-loc="go"]');
+    if (go) go.addEventListener('click', function () {
+      if (state.geo.phase === 'locating') {
+        stopWatch(); locBusy = false;
+        geoSet({ phase: 'idle' });
+        useCenter('Ακυρώθηκε.');
+        return;
+      }
+      L.request();
+    });
+    var c = slot.querySelector('[data-loc="center"]');
+    if (c) c.addEventListener('click', function () { L.useCenter(); });
+  }
+
+  sub(function () { paintLoc(); });
+  document.addEventListener('DOMContentLoaded', function () { L.init(); });
 
   state.voice = voiceInfo();
 
