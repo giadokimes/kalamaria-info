@@ -62,11 +62,11 @@
     };
   }
 
-  // πρωί 05:00-12:00, μεσημέρι 12:00-17:00, απόγευμα 17:00-22:00, νύχτα 22:00-05:00 (ίδια όρια με τον χαιρετισμό)
+  // πρωί 05:00-12:00, μεσημέρι 12:00-17:00, απόγευμα 17:00-21:00, νύχτα 21:00-05:00 (ίδια όρια με τον χαιρετισμό)
   function slot(minutes) {
     if (minutes >= 300 && minutes < 720) return 'morning';
     if (minutes >= 720 && minutes < 1020) return 'noon';
-    if (minutes >= 1020 && minutes < 1320) return 'evening';
+    if (minutes >= 1020 && minutes < 1260) return 'evening';
     return 'night';
   }
 
