@@ -1,23 +1,9 @@
-/* Καλαμαριά-info — service worker v40
- *
- * Στρατηγική ανά είδος αιτήματος:
- *  - navigations / HTML / JS / CSS  -> network-first (νέα έκδοση φαίνεται ΑΜΕΣΩΣ)
- *  - data indexes + notices.json    -> network-first (ο producer ενημερώνει, η app βλέπει)
- *  - data/lines/*, data/timetable/* -> stale-while-revalidate (shards, γρήγορο άνοιγμα)
- *  - εικόνες                        -> cache-first
- *  - /api/*                         -> δεν παρεμβάλλεται ποτέ (πάντα δίκτυο)
- *
- * Διορθώσεις από v30:
- *  1. Το CACHE_NAME αλλάζει σε κάθε παράδοση — αλλιώς η πρώτη φόρτωση έδειχνε την παλιά app.
- *  2. Το data/ δεν σερβίρεται πια μπαγιάτικο.
- *  3. Precache ΟΛΩΝ των modules (js/*) και του lines-modal.js.
- *  4. Δεν γίνεται clients.claim(): οι ανοιχτές καρτέλες μένουν στον παλιό controller,
- *     οι νέες πλοηγήσεις παίρνουν τον νέο. Κρατιούνται 2 γενιές cache ώστε μια
- *     ανοιχτή παλιά καρτέλα να μη ζητήσει αρχείο που σβήστηκε.
- *  5. Το logo-512 (265 KB) ΔΕΝ precache-άρεται· φορτώνει μόνο όταν χρειαστεί.
+/* Καλαμαριά-info — service worker v41
+ * v41: αφαιρέθηκε το logo-kalamaria.png από το precache (265 KB, δεν χρησιμοποιείται).
+ * Στρατηγική: HTML/JS/CSS/data indexes -> network-first· shards -> SWR· εικόνες -> cache-first.
  */
 
-const VERSION = 'v40';
+const VERSION = 'v41';
 const CACHE_PREFIX = 'kalamaria-info-';
 const CACHE_NAME = CACHE_PREFIX + VERSION;
 const KEEP_GENERATIONS = 2;
@@ -38,8 +24,7 @@ const SHELL = [
   './js/boot.js',
   './geo/kalamaria-geo.json',
   './icon-192.png',
-  './icon-512.png',
-  './logo-kalamaria.png'
+  './icon-512.png'
 ];
 
 const NETWORK_FIRST = [
