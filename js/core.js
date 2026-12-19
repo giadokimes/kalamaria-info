@@ -1,17 +1,20 @@
-/* Καλαμαριά-info — js/core.js v1
- * Κοινή στρώση: utilities, ώρα Αθήνας (24h), store με diff, API envelope,
- * scheduler με visibility guard, φρεσκάδα στατικών, φωνή, αγαπημένες, θέση.
- * Ορίζει ΜΟΝΟ το window.KA — καμία σύγκρουση με άλλα αρχεία.
+/* Καλαμαριά-info — js/core.js v1.1
+ * Κοινή στρώση: utilities, ώρα Αθήνας (24h), store, API, scheduler, φωνή, φρεσκάδα.
+ *
+ * Νέο στη v1.1 — ΕΛΛΗΝΙΚΗ ΦΩΝΗ:
+ *   Το speechSynthesis στο Android δανείζεται τη μηχανή TTS του συστήματος.
+ *   Το u.lang είναι σύσταση, όχι εντολή: χωρίς ελληνική φωνή η μηχανή διαβάζει
+ *   τα ελληνικά με αγγλική φωνητική. Τώρα ελέγχουμε getVoices()/voiceschanged,
+ *   δένουμε ΡΗΤΑ ελληνική φωνή, και αν δεν υπάρχει δεν μιλάμε καθόλου.
  */
 (function (root) {
   'use strict';
 
   var KA = root.KA || (root.KA = {});
-  KA.version = '3.0';
+  KA.version = '3.1';
   KA.api_base = 'https://kalamaria-api.sinoriakos.workers.dev';
   KA.pages_base = 'https://kalamaria-info.pages.dev/';
 
-  /* ---------- utilities ---------- */
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -35,8 +38,8 @@
   }
   var G2L = { 'Α': 'A', 'Β': 'B', 'Ε': 'E', 'Ζ': 'Z', 'Η': 'H', 'Ι': 'I', 'Κ': 'K', 'Μ': 'M', 'Ν': 'N', 'Ο': 'O', 'Ρ': 'P', 'Τ': 'T', 'Υ': 'Y', 'Χ': 'X' };
   function normLine(s) {
-    var out = String(s || '').trim().split('').map(function (c) { return G2L[c] || c; }).join('');
-    return out.replace(/^0+(?=\d)/, '');
+    var o = String(s || '').trim().split('').map(function (c) { return G2L[c] || c; }).join('');
+    return o.replace(/^0+(?=\d)/, '');
   }
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -49,7 +52,6 @@
     return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
-  /* ---------- ώρα Αθήνας, 24h ---------- */
   var DAYS = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
   function athensParts(d) {
     var parts = new Intl.DateTimeFormat('en-GB', {
@@ -71,8 +73,7 @@
     if (!iso) return '';
     var x = new Date(iso);
     if (isNaN(x.getTime())) return '';
-    var same = x.toDateString() === new Date().toDateString();
-    if (same) return hhmmAthens(x);
+    if (x.toDateString() === new Date().toDateString()) return hhmmAthens(x);
     return x.toLocaleDateString('el-GR', { day: '2-digit', month: '2-digit' }) + ' ' + hhmmAthens(x);
   }
   function ageMin(iso) {
@@ -81,7 +82,6 @@
     return isNaN(t) ? null : Math.round((Date.now() - t) / 60000);
   }
 
-  /* ---------- γεωμετρία ---------- */
   function distKm(a, b, c, d) {
     if (a == null || b == null || c == null || d == null) return 9999;
     var R = 6371;
@@ -98,38 +98,30 @@
   }
   function walkMin(m) { return Math.max(1, Math.round(m / 80)); }
 
-  /* ---------- τοπική μνήμη ---------- */
   var local = {
     get: function (k, def) {
-      try {
-        var v = localStorage.getItem(k);
-        return v == null ? def : JSON.parse(v);
-      } catch (e) { return def; }
+      try { var v = localStorage.getItem(k); return v == null ? def : JSON.parse(v); }
+      catch (e) { return def; }
     },
     set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
     del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
 
-  /* ---------- store ---------- */
   var state = {
     pos: { lat: 40.5816, lng: 22.9517, inside: true, source: 'default', address: null },
     traffic: null, weather: null, metro: null,
     stops: [], selected: local.get('ka_stop', null),
     alerts: [], incidents: [], board: [], news: null,
-    freshness: null, freshnessState: 'ok'
+    freshness: null, freshnessState: 'ok',
+    voice: { supported: false, greek: false, name: null, count: 0 }
   };
   var subs = [];
   function set(patch) {
     var changed = false;
     Object.keys(patch).forEach(function (k) {
-      if (JSON.stringify(state[k]) !== JSON.stringify(patch[k])) {
-        state[k] = patch[k];
-        changed = true;
-      }
+      if (JSON.stringify(state[k]) !== JSON.stringify(patch[k])) { state[k] = patch[k]; changed = true; }
     });
-    if (changed) {
-      subs.forEach(function (f) { try { f(state); } catch (e) {} });
-    }
+    if (changed) { subs.forEach(function (f) { try { f(state); } catch (e) {} }); }
     return changed;
   }
   function sub(f) {
@@ -137,7 +129,6 @@
     return function () { subs = subs.filter(function (x) { return x !== f; }); };
   }
 
-  /* ---------- API ---------- */
   function get(path, opts) {
     opts = opts || {};
     var url = /^https?:/.test(path) ? path : KA.api_base + path;
@@ -161,7 +152,6 @@
       .then(function (res) { clearTimeout(timer); return res; });
   }
 
-  /* ---------- scheduler ---------- */
   var jobs = {};
   function start(key) {
     var j = jobs[key];
@@ -185,7 +175,6 @@
     });
   });
 
-  /* ---------- σφραγίδες / announce ---------- */
   function stamp(el, iso, opts) {
     if (!el) return;
     opts = opts || {};
@@ -198,15 +187,38 @@
     if (el) el.textContent = text || '';
   }
 
-  /* ---------- φωνή ---------- */
+  /* ---------- φωνή: μόνο με ελληνική μηχανή ---------- */
+  var voices = [];
   var speaking = false;
+  function refreshVoices() {
+    try { voices = (root.speechSynthesis && root.speechSynthesis.getVoices()) || []; }
+    catch (e) { voices = []; }
+  }
+  function greekVoice() {
+    for (var i = 0; i < voices.length; i++) {
+      var l = String(voices[i].lang || '').toLowerCase();
+      if (l.indexOf('el') === 0) return voices[i];
+    }
+    return null;
+  }
+  function voiceInfo() {
+    if (!('speechSynthesis' in root)) return { supported: false, greek: false, name: null, count: 0 };
+    refreshVoices();
+    var g = greekVoice();
+    return { supported: true, greek: !!g, name: g ? g.name : null, count: voices.length };
+  }
+  function syncVoice() { set({ voice: voiceInfo() }); }
   function speak(text) {
+    var info = voiceInfo();
+    if (!info.supported || !info.greek) return false;
     try {
-      if (!('speechSynthesis' in root)) return false;
       root.speechSynthesis.cancel();
       if (speaking) { speaking = false; return false; }
+      var v = greekVoice();
+      if (!v) return false;
       var u = new SpeechSynthesisUtterance(text);
-      u.lang = 'el-GR';
+      u.voice = v;
+      u.lang = v.lang || 'el-GR';
       u.rate = 0.98;
       u.onend = function () { speaking = false; };
       u.onerror = function () { speaking = false; };
@@ -219,18 +231,20 @@
     try { if ('speechSynthesis' in root) root.speechSynthesis.cancel(); } catch (e) {}
     speaking = false;
   }
+  if ('speechSynthesis' in root) {
+    try { root.speechSynthesis.addEventListener('voiceschanged', syncVoice); } catch (e) {}
+    refreshVoices();
+    setTimeout(syncVoice, 300);
+    setTimeout(syncVoice, 1200);
+  }
 
-  /* ---------- φρεσκάδα στατικών ---------- */
   var freshPromise = null;
   function freshness() {
     if (!freshPromise) {
       freshPromise = fetch(KA.pages_base + 'data/freshness.json', { cache: 'no-cache' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) {
-          if (j) {
-            var st = j.stale ? 'expired' : (j.expiring_soon ? 'soon' : 'ok');
-            set({ freshness: j, freshnessState: st });
-          }
+          if (j) { set({ freshness: j, freshnessState: j.stale ? 'expired' : (j.expiring_soon ? 'soon' : 'ok') }); }
           return j;
         })
         .catch(function () { freshPromise = null; return null; });
@@ -241,36 +255,25 @@
     var f = state.freshness;
     if (!f) return '';
     var end = (f.period && f.period.end) ? f.period.end.split('-').reverse().join('/') : '';
-    if (f.stale) {
-      return '<div class="freshness expired">Τα δρομολόγια έληξαν στις ' + esc(end) + '. Οι ώρες μπορεί να μην ισχύουν.</div>';
-    }
-    if (f.expiring_soon) {
-      return '<div class="freshness soon">Τα δρομολόγια ισχύουν έως ' + esc(end) + '.</div>';
-    }
+    if (f.stale) return '<div class="freshness expired">Τα δρομολόγια έληξαν στις ' + esc(end) + '. Οι ώρες μπορεί να μην ισχύουν.</div>';
+    if (f.expiring_soon) return '<div class="freshness soon">Τα δρομολόγια ισχύουν έως ' + esc(end) + '.</div>';
     return '';
   }
 
-  /* ---------- αγαπημένες ---------- */
   function favs() { return local.get('ka_favs', []) || []; }
   function isFav(code) { return favs().indexOf(String(code)) >= 0; }
   function toggleFav(code) {
-    var f = favs();
-    var k = String(code);
-    var i = f.indexOf(k);
+    var f = favs(), k = String(code), i = f.indexOf(k);
     if (i >= 0) f.splice(i, 1); else f.unshift(k);
     local.set('ka_favs', f.slice(0, 8));
     return i < 0;
   }
 
-  /* ---------- θέση ---------- */
   function locate(opts) {
     opts = opts || {};
     if (root.KalamariaGeo && typeof root.KalamariaGeo.detect === 'function') {
       return root.KalamariaGeo.detect({ address: !!opts.address }).then(function (r) {
-        var pos = {
-          lat: r.lat, lng: r.lng, inside: r.inside !== false,
-          source: r.source || 'gps', address: r.address || null
-        };
+        var pos = { lat: r.lat, lng: r.lng, inside: r.inside !== false, source: r.source || 'gps', address: r.address || null };
         set({ pos: pos });
         return pos;
       }).catch(function () { return state.pos; });
@@ -285,6 +288,8 @@
     });
   }
 
+  state.voice = voiceInfo();
+
   KA.esc = esc; KA.txt = txt; KA.decodeEntities = decodeEntities;
   KA.safeUrl = safeUrl; KA.safeTel = safeTel; KA.normGr = normGr; KA.normLine = normLine;
   KA.$ = $; KA.$$ = $$; KA.pad2 = pad2; KA.shortName = shortName; KA.reduced = reduced;
@@ -292,7 +297,7 @@
   KA.distKm = distKm; KA.meters = meters; KA.distText = distText; KA.walkMin = walkMin;
   KA.local = local; KA.state = state; KA.set = set; KA.sub = sub;
   KA.get = get; KA.every = every; KA.stamp = stamp; KA.say = say;
-  KA.speak = speak; KA.stopSpeak = stopSpeak;
+  KA.speak = speak; KA.stopSpeak = stopSpeak; KA.voiceInfo = voiceInfo;
   KA.freshness = freshness; KA.freshnessHtml = freshnessHtml;
   KA.favs = favs; KA.isFav = isFav; KA.toggleFav = toggleFav; KA.locate = locate;
 })(window);
