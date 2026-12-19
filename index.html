@@ -37,6 +37,7 @@
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">Μετάβαση στο περιεχόμενο</a>
 
 <header class="app-header">
 <div class="header-left">
@@ -51,7 +52,7 @@
 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
 <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
 </svg>
-<span class="badge-dot" id="notif-badge" hidden></span>
+<span class="badge-dot" id="notif-badge" aria-hidden="true" hidden></span>
 </button>
 </header>
 
@@ -63,12 +64,12 @@
 </div>
 </noscript>
 
-<main class="main-content">
+<main class="main-content" id="main" tabindex="-1">
 
 <div id="boot-error-slot"></div>
 
 <!-- ===================== ΑΡΧΙΚΗ ===================== -->
-<div id="view-home" class="tab-content active">
+<div id="view-home" role="region" aria-label="Αρχική" tabindex="-1" class="tab-content active">
 <div class="greeting">
 <h2 id="greeting-text">Καλημέρα!</h2>
 <p>Ενημέρωση • Κίνηση • Καθημερινότητα</p>
@@ -205,7 +206,7 @@
 </div>
 
 <!-- ===================== ΛΕΩΦΟΡΕΙΑ ===================== -->
-<div id="view-transit" class="tab-content">
+<div id="view-transit" role="region" aria-label="Λεωφορεία" tabindex="-1" class="tab-content">
 <div class="page-header">
 <h2>Λεωφορεία ΟΑΣΘ</h2>
 <button class="refresh-btn" id="btn-refresh-oasth" aria-label="Ανανέωση αφίξεων"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></button>
@@ -224,7 +225,7 @@
 </div>
 
 <!-- ===================== ΜΕΤΡΟ ===================== -->
-<div id="view-metro" class="tab-content">
+<div id="view-metro" role="region" aria-label="Μετρό" tabindex="-1" class="tab-content">
 <div class="page-header">
 <h2>Μετρό Θεσσαλονίκης</h2>
 </div>
@@ -248,7 +249,7 @@
 </div>
 
 <!-- ===================== ΔΙΑΔΡΟΜΗ ===================== -->
-<div id="view-routes" class="tab-content">
+<div id="view-routes" role="region" aria-label="Διαδρομή" tabindex="-1" class="tab-content">
 <div class="page-header">
 <h2>Διαδρομή</h2>
 </div>
@@ -289,39 +290,39 @@
 </div>
 
 <!-- ===================== ΦΑΡΜΑΚΕΙΑ ===================== -->
-<div id="view-health" class="tab-content">
+<div id="view-health" role="region" aria-label="Φαρμακεία και νοσοκομεία" tabindex="-1" class="tab-content">
 <div class="page-header">
 <h2>Φαρμακεία &amp; Νοσοκομεία</h2>
 </div>
 <section class="card">
 <div class="tabs-mini" role="tablist" aria-label="Εφημερίες">
-<button class="tab-mini active" data-health="pharmacies" role="tab" aria-selected="true">Εφημερεύοντα</button>
-<button class="tab-mini" data-health="hospitals" role="tab" aria-selected="false">Νοσοκομεία</button>
+<button class="tab-mini active" data-health="pharmacies" role="tab" aria-selected="true" aria-controls="health-content">Εφημερεύοντα</button>
+<button class="tab-mini" data-health="hospitals" role="tab" aria-selected="false" aria-controls="health-content">Νοσοκομεία</button>
 </div>
-<div id="health-content">
+<div id="health-content" role="tabpanel" aria-live="polite">
 <p class="loading-text">Φόρτωση...</p>
 </div>
 </section>
 </div>
 
 <!-- ===================== ΠΤΗΣΕΙΣ ===================== -->
-<div id="view-airport" class="tab-content">
+<div id="view-airport" role="region" aria-label="Πτήσεις" tabindex="-1" class="tab-content">
 <div class="page-header">
 <h2>Αεροδρόμιο SKG</h2>
 </div>
 <section class="card">
 <div class="tabs-mini" role="tablist" aria-label="Πτήσεις">
-<button class="tab-mini active" data-flight="arrivals" role="tab" aria-selected="true">Αφίξεις</button>
-<button class="tab-mini" data-flight="departures" role="tab" aria-selected="false">Αναχωρήσεις</button>
+<button class="tab-mini active" data-flight="arrivals" role="tab" aria-selected="true" aria-controls="airport-content">Αφίξεις</button>
+<button class="tab-mini" data-flight="departures" role="tab" aria-selected="false" aria-controls="airport-content">Αναχωρήσεις</button>
 </div>
-<div id="airport-content">
+<div id="airport-content" role="tabpanel" aria-live="polite">
 <p class="loading-text">Φόρτωση...</p>
 </div>
 </section>
 </div>
 
 <!-- ===================== ΝΕΑ ===================== -->
-<div id="view-news" class="tab-content">
+<div id="view-news" role="region" aria-label="Νέα" tabindex="-1" class="tab-content">
 <div class="page-header">
 <h2>Νέα Καλαμαριάς</h2>
 </div>
@@ -331,7 +332,7 @@
 </div>
 
 <!-- ===================== ΠΕΡΙΣΣΟΤΕΡΑ ===================== -->
-<div id="view-more" class="tab-content">
+<div id="view-more" role="region" aria-label="Περισσότερα" tabindex="-1" class="tab-content">
 <div class="page-header">
 <h2>Περισσότερα</h2>
 </div>
@@ -339,7 +340,7 @@
 <div class="work-input-group">
 <label for="work-address-input">Διεύθυνση Εργασίας</label>
 <input type="text" id="work-address-input" placeholder="π.χ. Τσιμισκή 100" autocomplete="off">
-<button onclick="saveWorkAddress()">Αποθήκευση</button>
+<button id="btn-save-work" type="button">Αποθήκευση</button>
 <p id="work-address-status"></p>
 </div>
 <button class="menu-item" data-view="metro">
@@ -374,11 +375,11 @@
 </section>
 </div>
 
-<div id="notifications-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="notif-title" onclick="closeNotifications(event)">
-<div class="modal-content" onclick="event.stopPropagation()">
+<div id="notifications-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="notif-title">
+<div class="modal-content">
 <div class="modal-header">
 <h2 id="notif-title">Ειδοποιήσεις</h2>
-<button onclick="closeNotifications()" class="close-btn" aria-label="Κλείσιμο">
+<button id="btn-close-notif" type="button" class="close-btn" aria-label="Κλείσιμο">
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 </button>
 </div>
@@ -409,14 +410,6 @@
 </button>
 </nav>
 
-<script>
-/* Ανίχνευση αποτυχίας φόρτωσης script — πριν φορτωθούν τα υπόλοιπα. */
-window.__kaFailed = [];
-window.addEventListener('error', function (e) {
-  var t = e.target;
-  if (t && t.tagName === 'SCRIPT' && t.src) window.__kaFailed.push(t.src);
-}, true);
-</script>
 <script src="geo.js"></script>
 <script src="metro.js"></script>
 <script src="js/core.js"></script>
@@ -424,136 +417,7 @@ window.addEventListener('error', function (e) {
 <script src="js/city.js"></script>
 <script src="js/services.js"></script>
 <script src="js/boot.js"></script>
+<script src="js/shell.js"></script>
 <script src="lines-modal.js"></script>
-<script>
-/* Shell: service worker, deep links, προσβασιμότητα modal, τοπικά δεδομένα, διάγνωση. */
-(function () {
-  'use strict';
-
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
-    });
-  }
-
-  function openView(name) {
-    if (!name) return;
-    var el = document.querySelector('.nav-item[data-view="' + name + '"]') ||
-             document.querySelector('.menu-item[data-view="' + name + '"]') ||
-             document.querySelector('.qa-btn[data-view="' + name + '"]');
-    if (el) el.click();
-  }
-
-  function diagnose() {
-    var missing = [];
-    var failed = window.__kaFailed || [];
-    if (!window.KalamariaMetro) missing.push('metro.js');
-    if (!window.KalamariaGeo) missing.push('geo.js');
-    if (!window.KA) missing.push('js/core.js');
-    else {
-      if (!window.KA.transit) missing.push('js/transit.js');
-      if (!window.KA.city) missing.push('js/city.js');
-      if (!window.KA.services) missing.push('js/services.js');
-    }
-    if (!window.KalamariaLinesModal) missing.push('lines-modal.js');
-    if (!missing.length && !failed.length) return;
-
-    var slot = document.getElementById('boot-error-slot');
-    if (!slot) return;
-    var list = missing.length ? missing : failed.map(function (u) { return u.split('/').slice(-2).join('/'); });
-    var html = '<div class="boot-error"><b>Δεν φορτώθηκαν αρχεία της εφαρμογής</b>' +
-      'Τα κουμπιά δεν θα λειτουργήσουν μέχρι να ανέβουν σωστά. Λείπουν ή αποτυγχάνουν:';
-    list.forEach(function (m) { html += '<code>' + m + '</code>'; });
-    html += '<br>Έλεγξε ότι υπάρχει φάκελος <b>js</b> στη ρίζα με τα πέντε αρχεία ' +
-      '(core, transit, city, services, boot) και ότι το <b>app.js</b> δεν αναφέρεται πια.' +
-      '</div>';
-    slot.innerHTML = html;
-  }
-
-  document.addEventListener('DOMContentLoaded', function () {
-    setTimeout(diagnose, 400);
-
-    var params = new URLSearchParams(location.search);
-    var v = params.get('view');
-    if (v) setTimeout(function () { openView(v); }, 120);
-
-    var modal = document.getElementById('notifications-modal');
-    var lastFocus = null;
-    if (modal) {
-      var sync = function () {
-        var open = !modal.classList.contains('hidden');
-        document.body.classList.toggle('modal-open', open);
-        if (open) {
-          lastFocus = document.activeElement;
-          var c = modal.querySelector('.close-btn');
-          if (c) c.focus();
-        } else if (lastFocus && lastFocus.focus) {
-          try { lastFocus.focus(); } catch (e) {}
-          lastFocus = null;
-        }
-      };
-      new MutationObserver(sync).observe(modal, { attributes: true, attributeFilter: ['class'] });
-      document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
-          if (typeof window.closeNotifications === 'function') window.closeNotifications();
-          else modal.classList.add('hidden');
-        }
-      });
-    }
-
-    if (typeof window.closeNotifications !== 'function') {
-      window.closeNotifications = function (e) {
-        if (e && e.stopPropagation) e.stopPropagation();
-        var m = document.getElementById('notifications-modal');
-        if (m) m.classList.add('hidden');
-      };
-    }
-    if (typeof window.saveWorkAddress !== 'function') {
-      window.saveWorkAddress = function () {
-        var st = document.getElementById('work-address-status');
-        if (st) {
-          st.textContent = 'Τα αρχεία js/services.js δεν φορτώθηκαν — δες το μήνυμα στην κορυφή.';
-          st.style.color = '#C0392B';
-        }
-        diagnose();
-      };
-    }
-
-    var clear = document.getElementById('btn-clear-local');
-    if (clear) {
-      clear.addEventListener('click', function () {
-        var keys = ['kal_last_pos', 'kal_last_addr', 'kal_inside', 'workLocation', 'ka_splash', 'ka_splash_seen', 'ka_stop', 'ka_favs'];
-        try { keys.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
-        var inp = document.getElementById('work-address-input');
-        if (inp) inp.value = '';
-        var card = document.getElementById('work-route-card');
-        if (card) card.hidden = true;
-        var st = document.getElementById('work-address-status');
-        if (st) {
-          st.textContent = 'Τα τοπικά δεδομένα διαγράφηκαν από τη συσκευή.';
-          st.style.color = 'var(--good-text)';
-        }
-      });
-    }
-
-    document.querySelectorAll('.tab-mini').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var group = b.closest('.tabs-mini');
-        if (!group) return;
-        group.querySelectorAll('.tab-mini').forEach(function (x) {
-          x.setAttribute('aria-selected', x === b ? 'true' : 'false');
-        });
-      });
-    });
-
-    document.querySelectorAll('.nav-item').forEach(function (b) {
-      b.addEventListener('click', function () {
-        document.querySelectorAll('.nav-item').forEach(function (x) { x.removeAttribute('aria-current'); });
-        b.setAttribute('aria-current', 'page');
-      });
-    });
-  });
-})();
-</script>
 </body>
 </html>
