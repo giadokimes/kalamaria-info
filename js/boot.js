@@ -1,4 +1,4 @@
-/* Καλαμαριά-info — js/boot.js v1.1
+/* Καλαμαριά-info — js/boot.js v1.2
  * Εκκίνηση, πλοήγηση, PWA, ταυτότητα.
  *
  * Νέο στη v1.1 — ΒΑΡΟΣ ΕΙΚΟΝΩΝ:
@@ -17,7 +17,10 @@
     KA.$$('.tab-content').forEach(function (t) { t.classList.remove('active'); });
     KA.$$('.nav-item').forEach(function (n) { n.classList.remove('active'); n.removeAttribute('aria-current'); });
     var target = document.getElementById('view-' + v);
-    if (target) target.classList.add('active');
+    if (target) {
+      target.classList.add('active');
+      try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
+    }
     var nav = KA.$('.nav-item[data-view="' + v + '"]');
     if (nav) { nav.classList.add('active'); nav.setAttribute('aria-current', 'page'); }
     root.scrollTo({ top: 0, behavior: 'auto' });
