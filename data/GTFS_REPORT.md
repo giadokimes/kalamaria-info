@@ -1,6 +1,6 @@
 # GTFS Producer v3
 
-Ημερομηνία (Αθήνα): **2026-12-19**
+Ημερομηνία (Αθήνα): **2026-12-20**
 Πηγή: `https://data.gov.gr/dataset/42c9a7da-c86c-48b1-914c-f340e8bef00d/resource/9b6fb1db-ac37-44b3-a2d0-6928f2f5c47f/download/20261210_gtfs.zip`
 Ισχύς: **2026-12-03 - 2026-12-23** (ckan-active)
 
@@ -17,7 +17,7 @@
 ## Ημερολόγιο
 - τρόπος: **calendar_dates_only**
 - υπηρεσίες: **96**
-- ενεργές σήμερα: **27** (saturday)
+- ενεργές σήμερα: **25** (sunday)
 
 ## Δίκτυο Καλαμαριάς
 - γραμμές: **25**
@@ -26,7 +26,7 @@
 
 ## Ευρετήριο στάσης
 - stops: **351**
-- bytes: **423299**
+- bytes: **423061**
 - live_direct: **127**
 - live_via: **8**
 - live_none: **216**
@@ -89,6 +89,7 @@
 
 ## Προειδοποιήσεις
 - match_key collision: 1N
+- static network expires in 3 days
 
 ## Εκκρεμότητες
 - 13 stops without a 1:1 code match (see live_via in stop_lines.json)
