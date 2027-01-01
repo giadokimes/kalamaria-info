@@ -127,14 +127,19 @@ if (!indexedPill) {
   pills = $$('#view-transit .line-pill');
   indexedPill = pills.find((p) => indexDisplays.includes(p.dataset.line));
 }
-if (indexedPill) indexedPill.click();
+if (indexedPill) {
+  // Ο scheduler 30s μπορεί να κάνει re-render μεταξύ query και click· πάτα φρέσκο κόμβο.
+  const line = indexedPill.dataset.line;
+  await until(() => { const p = $$('#view-transit .line-pill').find((x) => x.dataset.line === line); if (p) p.click(); return !$('#modal-overlay').hidden; }, 6000);
+}
 check('line modal opens with timetable/route', await until(() => !$('#modal-overlay').hidden && ($('#modal-body .time-chip') || $('#modal-body .seq-list li'))));
 window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 check('modal closes on Escape', await until(() => $('#modal-overlay').hidden));
 // non-indexed line must give an explanatory modal, not a dead end
 const plainPill = pills.find((p) => !indexDisplays.includes(p.dataset.line));
 if (plainPill) {
-  plainPill.click();
+  const pl = plainPill.dataset.line;
+  await until(() => { const p = $$('#view-transit .line-pill').find((x) => x.dataset.line === pl); if (p) p.click(); return !$('#modal-overlay').hidden; }, 6000);
   check('non-indexed line shows explanatory modal', await until(() => !$('#modal-overlay').hidden && $('#modal-body .state-block')));
   window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await until(() => $('#modal-overlay').hidden);
