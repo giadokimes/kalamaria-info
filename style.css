@@ -572,3 +572,27 @@ body.modal-open{overflow:hidden}
 .tag-low{background:var(--ok-100);color:var(--good-text)}
 main:focus{outline:none}
 .tab-content:focus{outline:none}
+
+/* ===================== Pro polish (από kalamaria-info-pro/upgrade.css) ===================== */
+html{ -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; text-rendering:optimizeLegibility; }
+:focus{ outline:none; }
+:focus-visible{ outline:2px solid var(--primary,#0F5B4F); outline-offset:2px; border-radius:8px; }
+button,.chip,.nav-item,.icon-btn{ transition:transform .15s cubic-bezier(.2,.7,.3,1), box-shadow .2s ease, background-color .2s ease, border-color .2s ease; }
+button:active,.chip:active,.nav-item:active{ transform:scale(.96); }
+.card,.box{ transition:box-shadow .2s ease, transform .18s cubic-bezier(.2,.7,.3,1); }
+*{ scrollbar-width:thin; scrollbar-color:var(--line-strong,rgba(11,60,73,.26)) transparent; }
+*::-webkit-scrollbar{ width:8px; height:8px; }
+*::-webkit-scrollbar-thumb{ background:var(--line-strong,rgba(11,60,73,.26)); border-radius:8px; }
+@media (prefers-reduced-motion:reduce){ *,*::before,*::after{ animation:none!important; transition:none!important; } }
+
+/* ===================== Κάρτα φωνητικής ενημέρωσης ===================== */
+.briefing-card{border-left:3px solid var(--sea-400)}
+.briefing-text{margin:6px 0 12px;font-size:.92rem;line-height:1.65;color:var(--t-body);white-space:pre-line}
+.briefing-actions{display:flex;gap:10px;align-items:center}
+.briefing-actions .primary-btn{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:8px}
+.briefing-actions .primary-btn.speaking{background:var(--grad-brass);color:var(--sea-950)}
+.briefing-note{margin:8px 0 0;font-size:.7rem;line-height:1.5;color:var(--t-muted)}
+.work-input-group select{width:100%;min-height:46px;border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--surface);color:var(--t-strong);padding:10px 12px;font-size:.92rem;font-family:inherit}
+.work-input-group select:focus{outline:none;box-shadow:var(--ring);border-color:var(--brass-500)}
+.check-row{display:flex;align-items:center;gap:10px;font-size:.86rem;color:var(--t-body);font-weight:600}
+.check-row input[type="checkbox"]{width:20px;height:20px;accent-color:var(--sea-600);flex:0 0 auto}

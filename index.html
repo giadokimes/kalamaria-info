@@ -75,6 +75,24 @@
 <p>Ενημέρωση • Κίνηση • Καθημερινότητα</p>
 </div>
 
+<section class="card briefing-card" id="briefing-card">
+<div class="card-title-row">
+<h3>Η ενημέρωσή σου</h3>
+<span class="timestamp" id="briefing-updated">—</span>
+</div>
+<p class="briefing-text" id="briefing-text">Ετοιμάζω την ενημέρωση…</p>
+<div class="briefing-actions">
+<button type="button" class="primary-btn" id="btn-briefing-speak">
+<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>
+<span id="btn-briefing-speak-label">Άκου την ενημέρωση</span>
+</button>
+<button type="button" class="refresh-btn" id="btn-briefing-refresh" aria-label="Ανανέωση ενημέρωσης">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+</button>
+</div>
+<p class="briefing-note" id="briefing-note"></p>
+</section>
+
 <div class="notice-slot" hidden></div>
 
 <section class="card now-card" id="now-card">
@@ -343,6 +361,25 @@
 <button id="btn-save-work" type="button">Αποθήκευση</button>
 <p id="work-address-status"></p>
 </div>
+<div class="work-input-group">
+<label for="user-name-input">Το όνομά σου (για την ενημέρωση)</label>
+<input type="text" id="user-name-input" placeholder="π.χ. Γιάννης" autocomplete="off" maxlength="40">
+</div>
+<div class="work-input-group">
+<label for="fav-dest-select">Αγαπημένος προορισμός</label>
+<select id="fav-dest-select">
+<option value="center">Κέντρο (Αριστοτέλους)</option>
+<option value="airport">Αεροδρόμιο (SKG)</option>
+<option value="ktel">ΚΤΕΛ Μακεδονίας</option>
+<option value="courts">Δικαστήρια</option>
+<option value="hanth">ΧΑΝΘ</option>
+<option value="work">Η εργασία μου</option>
+</select>
+</div>
+<div class="work-input-group">
+<label class="check-row" for="auto-speak-check"><input type="checkbox" id="auto-speak-check"> Αυτόματη εκφώνηση στην εκκίνηση</label>
+<p class="helper-text">Η φωνητική ενημέρωση ξεκινά μόνη της όπου το επιτρέπει η συσκευή. Σε iPhone χρειάζεται πάτημα στο «Άκου την ενημέρωση». Όλα τα στοιχεία μένουν μόνο στη συσκευή σου.</p>
+</div>
 <button class="menu-item" data-view="metro">
 <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l2-4M15 21l-2-4"/></svg></span> Μετρό
 </button>
@@ -413,9 +450,11 @@
 <script src="geo.js"></script>
 <script src="metro.js"></script>
 <script src="js/core.js"></script>
+<script src="js/settings.js"></script>
 <script src="js/transit.js"></script>
 <script src="js/city.js"></script>
 <script src="js/services.js"></script>
+<script src="js/briefing.js"></script>
 <script src="js/boot.js"></script>
 <script src="js/shell.js"></script>
 <script src="lines-modal.js"></script>

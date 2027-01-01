@@ -187,6 +187,8 @@
     if (h >= 12 && h < 17) t = 'Καλό μεσημέρι!';
     else if (h >= 17 && h < 21) t = 'Καλό απόγευμα!';
     else if (h >= 21 || h < 5) t = 'Καλό βράδυ!';
+    var n = KA.settings && KA.settings.name();
+    if (n) t = t.replace(/!$/, ', ' + n + '!');
     var el = document.getElementById('greeting-text');
     if (el && el.textContent !== t) el.textContent = t;
   };

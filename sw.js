@@ -3,7 +3,7 @@
  * Στρατηγική: HTML/JS/CSS/data indexes -> network-first· shards -> SWR· εικόνες -> cache-first.
  */
 
-const VERSION = 'v47';
+const VERSION = 'v49';
 const CACHE_PREFIX = 'kalamaria-info-';
 const CACHE_NAME = CACHE_PREFIX + VERSION;
 const KEEP_GENERATIONS = 2;
@@ -18,9 +18,11 @@ const SHELL = [
   './metro.js',
   './lines-modal.js',
   './js/core.js',
+  './js/settings.js',
   './js/transit.js',
   './js/city.js',
   './js/services.js',
+  './js/briefing.js',
   './js/boot.js',
   './js/shell.js',
   './geo/kalamaria-geo.json',
