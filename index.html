@@ -80,17 +80,14 @@
 <h3>Η ενημέρωσή σου</h3>
 <span class="timestamp" id="briefing-updated">—</span>
 </div>
-<p class="briefing-text" id="briefing-text">Ετοιμάζω την ενημέρωση…</p>
+<p class="sr-only" id="briefing-text" aria-live="polite"></p>
 <div class="briefing-actions">
 <button type="button" class="primary-btn" id="btn-briefing-speak">
 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>
 <span id="btn-briefing-speak-label">Άκου την ενημέρωση</span>
 </button>
-<button type="button" class="refresh-btn" id="btn-briefing-refresh" aria-label="Ανανέωση ενημέρωσης">
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
-</button>
 </div>
-<p class="briefing-note" id="briefing-note"></p>
+<p class="briefing-note" id="briefing-note">Πάτα το κουμπί για να ακούσεις ώρα, καιρό, λεωφορείο και κίνηση.</p>
 </section>
 
 <div class="notice-slot" hidden></div>
@@ -153,7 +150,7 @@
 <span class="level-text" id="traffic-level-text">—</span>
 <span class="level-speed">Μέση ταχύτητα <strong id="traffic-avg-speed">--</strong> χλμ/ώ</span>
 </div>
-<div class="traffic-bar" id="traffic-bar" role="img" aria-label="Κατανομή κίνησης στους πέντε δρόμους">
+<div class="traffic-bar" id="traffic-bar" role="img" aria-label="Κατανομή κίνησης στους επτά δρόμους">
 <div class="bar-segment green" id="bar-green" style="width:0%"></div>
 <div class="bar-segment yellow" id="bar-yellow" style="width:0%"></div>
 <div class="bar-segment orange" id="bar-orange" style="width:0%"></div>
@@ -219,6 +216,8 @@
 <div class="road-item"><span class="road-name">Ανδριανουπόλεως</span><span class="road-speed" id="speed-andrianoupoleos">-- χλμ/ώ</span></div>
 <div class="road-item"><span class="road-name">Βασ. Όλγας</span><span class="road-speed" id="speed-olgass">-- χλμ/ώ</span></div>
 <div class="road-item"><span class="road-name">Γεωργικής Σχολής</span><span class="road-speed" id="speed-georgikis">-- χλμ/ώ</span></div>
+<div class="road-item"><span class="road-name">Περιφερειακός προς Δυτικά</span><span class="road-speed" id="speed-ring-west">-- χλμ/ώ</span></div>
+<div class="road-item"><span class="road-name">Περιφερειακός προς Ανατολικά</span><span class="road-speed" id="speed-ring-east">-- χλμ/ώ</span></div>
 </div>
 </section>
 </div>
@@ -375,10 +374,18 @@
 <option value="hanth">ΧΑΝΘ</option>
 <option value="work">Η εργασία μου</option>
 </select>
+<p class="helper-text">Χρησιμοποιείται στη φωνητική ενημέρωση. Όλα τα στοιχεία μένουν μόνο στη συσκευή σου.</p>
 </div>
 <div class="work-input-group">
-<label class="check-row" for="auto-speak-check"><input type="checkbox" id="auto-speak-check"> Αυτόματη εκφώνηση στην εκκίνηση</label>
-<p class="helper-text">Η φωνητική ενημέρωση ξεκινά μόνη της όπου το επιτρέπει η συσκευή. Σε iPhone χρειάζεται πάτημα στο «Άκου την ενημέρωση». Όλα τα στοιχεία μένουν μόνο στη συσκευή σου.</p>
+<label for="cloud-voice-select">Φωνή ενημέρωσης</label>
+<select id="cloud-voice-select">
+<option value="device">Φωνή συσκευής (δωρεάν, offline)</option>
+<option value="despina">Φυσική φωνή — Δέσποινα (cloud)</option>
+<option value="kore">Φυσική φωνή — Κόρη (cloud)</option>
+<option value="charon">Φυσική φωνή — Χάρων (cloud)</option>
+<option value="puck">Φυσική φωνή — Πακ (cloud)</option>
+</select>
+<p class="helper-text">Οι «φυσικές φωνές» είναι πολύ πιο ανθρώπινες, αλλά το κείμενο της ενημέρωσης (μαζί με το όνομά σου, αν το έχεις βάλει) στέλняется στην Google για σύνθεση ήχου. Αν δεν θέλεις να φεύγει τίποτα, κράτα τη φωνή συσκευής. Σε iPhone η φωνή συσκευής βελτιώνεται πολύ με τις «Βελτιωμένες» ελληνικές φωνές: Ρυθμίσεις → Προσβασιμότητα → Εκφωνούμενο περιεχόμενο → Φωνές → Ελληνικά.</p>
 </div>
 <button class="menu-item" data-view="metro">
 <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l2-4M15 21l-2-4"/></svg></span> Μετρό

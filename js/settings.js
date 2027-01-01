@@ -1,5 +1,5 @@
-/* Καλαμαριά-info — js/settings.js v1
- * Εξατομίκευση ενημέρωσης: όνομα, αγαπημένος προορισμός, αυτόματη εκφώνηση.
+/* Καλαμαριά-info — js/settings.js v1.1
+ * Εξατομίκευση ενημέρωσης: όνομα, αγαπημένος προορισμός.
  * Όλα αποθηκεύονται ΜΟΝΟ στη συσκευή (localStorage) — κανένα δεν φεύγει σε server.
  */
 (function (root) {
@@ -35,7 +35,11 @@
     }
     return Object.assign({ key: k }, d);
   };
-  S.autoSpeak = function () { return !!KA.local.get('ka_auto_speak', true); };
+  S.autoSpeak = function () { return false; }; /* διατηρείται για συμβατότητα — η ενημέρωση είναι πλέον μόνο με κουμπί */
+  S.cloudVoice = function () {
+    var v = KA.local.get('ka_cloud_voice', '');
+    return ['despina', 'kore', 'charon', 'puck'].indexOf(v) >= 0 ? v : '';
+  };
 
   function init() {
     var nameInp = document.getElementById('user-name-input');
@@ -51,13 +55,14 @@
       sel.value = S.destKey();
       sel.addEventListener('change', function () {
         KA.local.set('ka_fav_dest', sel.value);
-        if (KA.briefing && KA.briefing.refresh) KA.briefing.refresh();
       });
     }
-    var chk = document.getElementById('auto-speak-check');
-    if (chk) {
-      chk.checked = S.autoSpeak();
-      chk.addEventListener('change', function () { KA.local.set('ka_auto_speak', chk.checked); });
+    var cv = document.getElementById('cloud-voice-select');
+    if (cv) {
+      cv.value = S.cloudVoice() || 'device';
+      cv.addEventListener('change', function () {
+        KA.local.set('ka_cloud_voice', cv.value === 'device' ? '' : cv.value);
+      });
     }
   }
   document.addEventListener('DOMContentLoaded', init);

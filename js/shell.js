@@ -104,7 +104,7 @@ window.addEventListener('error', function (e) {
     var clear = document.getElementById('btn-clear-local');
     if (clear) {
       clear.addEventListener('click', function () {
-        var keys = ['kal_last_pos', 'kal_last_addr', 'kal_inside', 'workLocation', 'ka_splash', 'ka_splash_seen', 'ka_stop', 'ka_favs', 'ka_pos_v2', 'ka_user_name', 'ka_fav_dest', 'ka_auto_speak'];
+        var keys = ['kal_last_pos', 'kal_last_addr', 'kal_inside', 'workLocation', 'ka_splash', 'ka_splash_seen', 'ka_stop', 'ka_favs', 'ka_pos_v2', 'ka_user_name', 'ka_fav_dest', 'ka_auto_speak', 'ka_cloud_voice'];
         try { keys.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
         var inp = document.getElementById('work-address-input');
         if (inp) inp.value = '';
@@ -112,8 +112,8 @@ window.addEventListener('error', function (e) {
         if (nm) nm.value = '';
         var fd = document.getElementById('fav-dest-select');
         if (fd) fd.value = 'center';
-        var as = document.getElementById('auto-speak-check');
-        if (as) as.checked = true;
+        var cv = document.getElementById('cloud-voice-select');
+        if (cv) cv.value = 'device';
         var card = document.getElementById('work-route-card');
         if (card) card.hidden = true;
         var st = document.getElementById('work-address-status');

@@ -205,16 +205,28 @@
   /* ---------- φωνή ---------- */
   var voices = [];
   var speaking = false;
+  var speakChain = 0;
   function refreshVoices() {
     try { voices = (root.speechSynthesis && root.speechSynthesis.getVoices()) || []; }
     catch (e) { voices = []; }
   }
+  /* Προτίμηση: Google (Android) > enhanced/premium/Siri (iOS) > compact. */
+  function voiceScore(v) {
+    var n = String(v.name || '').toLowerCase();
+    var s = 0;
+    if (n.indexOf('google') >= 0) s += 4;
+    if (n.indexOf('enhanced') >= 0 || n.indexOf('premium') >= 0 || n.indexOf('βελτιωμένη') >= 0) s += 3;
+    if (n.indexOf('siri') >= 0 || n.indexOf('natural') >= 0 || n.indexOf('neural') >= 0) s += 3;
+    if (n.indexOf('compact') >= 0 || n.indexOf('espeak') >= 0) s -= 2;
+    return s;
+  }
   function greekVoice() {
-    for (var i = 0; i < voices.length; i++) {
-      var l = String(voices[i].lang || '').toLowerCase();
-      if (l.indexOf('el') === 0) return voices[i];
-    }
-    return null;
+    var el = voices.filter(function (v) {
+      return String(v.lang || '').toLowerCase().indexOf('el') === 0;
+    });
+    if (!el.length) return null;
+    el.sort(function (a, b) { return voiceScore(b) - voiceScore(a); });
+    return el[0];
   }
   function voiceInfo() {
     if (!('speechSynthesis' in root)) return { supported: false, greek: false, name: null, count: 0 };
@@ -223,27 +235,43 @@
     return { supported: true, greek: !!g, name: g ? g.name : null, count: voices.length };
   }
   function syncVoice() { set({ voice: voiceInfo() }); }
+  function splitSentences(text) {
+    var m = String(text || '').match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g) || [];
+    return m.map(function (s) { return s.trim(); }).filter(function (s) { return s.length > 0; });
+  }
   function speak(text) {
     var info = voiceInfo();
     if (!info.supported || !info.greek) return false;
     try {
       root.speechSynthesis.cancel();
+      clearTimeout(speakChain);
       if (speaking) { speaking = false; return false; }
       var v = greekVoice();
       if (!v) return false;
-      var u = new SpeechSynthesisUtterance(text);
-      u.voice = v;
-      u.lang = v.lang || 'el-GR';
-      u.rate = 0.98;
-      u.onend = function () { speaking = false; };
-      u.onerror = function () { speaking = false; };
+      var parts = splitSentences(text);
+      if (!parts.length) return false;
       speaking = true;
-      root.speechSynthesis.speak(u);
+      var i = 0;
+      /* Πρόταση-πρόταση με μικρές παύσεις: ρυθμός ομιλητή + αποφυγή του
+         Chrome bug που κόβει τις μεγάλες εκφωνήσεις. */
+      function next() {
+        if (!speaking) return;
+        if (i >= parts.length) { speaking = false; return; }
+        var u = new SpeechSynthesisUtterance(parts[i++]);
+        u.voice = v;
+        u.lang = v.lang || 'el-GR';
+        u.rate = 1.03;
+        u.onend = function () { if (speaking) speakChain = setTimeout(next, 180); };
+        u.onerror = function () { speaking = false; };
+        root.speechSynthesis.speak(u);
+      }
+      next();
       return true;
     } catch (e) { speaking = false; return false; }
   }
   function stopSpeak() {
     try { if ('speechSynthesis' in root) root.speechSynthesis.cancel(); } catch (e) {}
+    clearTimeout(speakChain);
     speaking = false;
   }
   if ('speechSynthesis' in root) {
@@ -604,6 +632,7 @@
   KA.local = local; KA.state = state; KA.set = set; KA.sub = sub;
   KA.get = get; KA.every = every; KA.stamp = stamp; KA.say = say;
   KA.speak = speak; KA.stopSpeak = stopSpeak; KA.voiceInfo = voiceInfo;
+  KA.isSpeaking = function () { return speaking; };
   KA.freshness = freshness; KA.freshnessHtml = freshnessHtml;
   KA.favs = favs; KA.isFav = isFav; KA.toggleFav = toggleFav; KA.locate = locate;
 })(window);

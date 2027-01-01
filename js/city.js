@@ -67,6 +67,8 @@
           else if (n.indexOf('ανδριανουπολεως') >= 0) setRoad('speed-andrianoupoleos', d, lv);
           else if (n.indexOf('ολγας') >= 0) setRoad('speed-olgass', d, lv);
           else if (n.indexOf('γεωργικης') >= 0) setRoad('speed-georgikis', d, lv);
+          else if (n.indexOf('περιφερειακος') >= 0 && n.indexOf('δυτικα') >= 0) setRoad('speed-ring-west', d, lv);
+          else if (n.indexOf('περιφερειακος') >= 0 && n.indexOf('ανατολικα') >= 0) setRoad('speed-ring-east', d, lv);
         });
         avg = uN ? Math.round(uSum / uN) : (tot ? Math.round(ds.reduce(function (s, d) { return s + (Number(d.currentSpeed) || 0); }, 0) / tot) : 0);
         var ov = hc >= 2 ? 'high' : (hc === 1 || mc >= 2 ? 'medium' : 'low');
