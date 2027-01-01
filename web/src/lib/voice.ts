@@ -1,9 +1,46 @@
 // Φωνητική ανάγνωση — μόνο με ελληνική μηχανή, μόνο με ρητή ενέργεια χρήστη.
 // Κατάταξη φωνών: Google (Android) > enhanced/premium/Siri (iOS) > compact.
 // Εκφώνηση πρόταση-πρόταση με παύσεις 180ms (ρυθμός ομιλητή + αποφυγή Chrome cutoff).
+import { API_BASE } from './api';
+
 let voices: SpeechSynthesisVoice[] = [];
 let speaking = false;
 let speakChain: any = 0;
+let audio: HTMLAudioElement | null = null;
+let audioUrl: string | null = null;
+/* Σιωπηλό WAV για ξεκλείδωμα του Audio element στο iOS μέσα στο πάτημα. */
+const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+
+export function unlockAudio() {
+  try {
+    if (!audio) audio = new Audio();
+    audio.src = SILENT_WAV;
+    const p = audio.play();
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) { audio = null; }
+}
+export function cloudPlaying(): boolean { return !!(audio && !audio.paused && !audio.ended); }
+/* Προαιρετική φυσική φωνή cloud (Google Chirp3-HD μέσω /api/tts), μόνο με ρητή επιλογή. */
+export function speakCloud(text: string, voiceKey: string): Promise<boolean> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15000);
+  return fetch(API_BASE + '/api/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, voice: voiceKey }),
+    signal: ctrl.signal
+  }).then((r) => {
+    clearTimeout(timer);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.blob();
+  }).then((blob) => {
+    if (audioUrl) { try { URL.revokeObjectURL(audioUrl); } catch (e) {} }
+    audioUrl = URL.createObjectURL(blob);
+    if (!audio) audio = new Audio();
+    audio.src = audioUrl;
+    return audio.play();
+  }).then(() => true).catch(() => { clearTimeout(timer); return false; });
+}
 
 function refreshVoices() {
   try { voices = ('speechSynthesis' in window && speechSynthesis.getVoices()) || []; } catch (e) { voices = []; }
@@ -33,7 +70,7 @@ function splitSentences(text: string): string[] {
   const m = String(text || '').match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g) || [];
   return m.map((s) => s.trim()).filter((s) => s.length > 0);
 }
-export function isSpeaking(): boolean { return speaking; }
+export function isSpeaking(): boolean { return speaking || cloudPlaying(); }
 export function speak(text: string): boolean {
   const info = voiceInfo();
   if (!info.supported || !info.greek) return false;
@@ -66,6 +103,7 @@ export function stopSpeak() {
   try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
   clearTimeout(speakChain);
   speaking = false;
+  if (audio) { try { audio.pause(); } catch (e) {} }
 }
 if ('speechSynthesis' in window) {
   try { speechSynthesis.addEventListener('voiceschanged', () => voiceInfo()); } catch (e) {}

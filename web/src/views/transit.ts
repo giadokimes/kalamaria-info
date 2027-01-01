@@ -6,7 +6,8 @@ import { currentPos, requestLocation, walkMin, distText, CENTER } from '../lib/g
 import { localData } from '../lib/api';
 import { loadStops, selectedStop, computeNextBus } from '../lib/data';
 import { loadIndex, loadTimetable, nextDepartures, indexEntryForDisplay, normLine } from '../lib/gtfs';
-import { speak, stopSpeak, voiceInfo } from '../lib/voice';
+import { speak, stopSpeak, voiceInfo, speakCloud, unlockAudio } from '../lib/voice';
+import * as prefs from '../lib/prefs';
 import { freshnessBanner } from './shared';
 
 let schedArr: any[] = []; let schedLast: number | null = null;
@@ -87,9 +88,9 @@ export function renderTransit() {
     <section class="card">${arrivalsHtml}${lastHtml}
       <div class="arr-tools">
         <button class="btn small" data-retry="1">${icon('refresh', 15)} Ανανέωση</button>
-        <button class="btn small" data-voice="1" ${vi.greek ? '' : 'disabled'}>${icon('voice', 15)} Διάβασέ τις</button>
+        <button class="btn small" data-voice="1" ${vi.greek || prefs.cloudVoice() ? '' : 'disabled'}>${icon('voice', 15)} Διάβασέ τις</button>
       </div>
-      ${vi.greek ? '' : '<p class="voice-note">Δεν βρέθηκε ελληνική μηχανή ομιλίας στη συσκευή.</p>'}
+      ${vi.greek ? '' : `<p class="voice-note">Δεν βρέθηκε ελληνική μηχανή ομιλίας στη συσκευή.${prefs.cloudVoice() ? '' : ' <button class="link-btn" data-action="briefing-settings">Ενεργοποίησε «φυσική φωνή (cloud)» στις ρυθμίσεις</button>'}</p>`}
     </section>
     ${s ? `<section class="card"><div class="card-head"><h3>${icon('bus', 18)} Γραμμές στη στάση</h3></div><div class="line-pills">${linesHtml || '<span class="card-foot">—</span>'}</div><p class="card-foot">Πάτα μια γραμμή για πλήρη διαδρομή & ωράριο.</p></section>` : ''}
   `;
@@ -140,20 +141,28 @@ export function bindTransit() {
   const host = document.getElementById('view-transit'); if (!host) return;
   host.querySelectorAll('[data-code]').forEach((b: any) => b.addEventListener('click', async () => {
     set({ selected: b.dataset.code }); local.set('stop', b.dataset.code); stopSpeak();
-    await refreshSchedule(); await computeNextBus(); renderTransit();
+    await refreshSchedule(); await computeNextBus(); renderTransit(); bindTransit();
   }));
   host.querySelectorAll('[data-fav]').forEach((b: any) => b.addEventListener('click', () => {
     const f = local.get<string[]>('favs', []); const c = b.dataset.fav; const i = f.indexOf(c);
-    if (i >= 0) f.splice(i, 1); else f.unshift(c); local.set('favs', f.slice(0, 8)); renderTransit();
+    if (i >= 0) f.splice(i, 1); else f.unshift(c); local.set('favs', f.slice(0, 8)); renderTransit(); bindTransit();
   }));
   host.querySelectorAll('[data-line]').forEach((b: any) => b.addEventListener('click', () => openLineModal(b.dataset.line)));
-  host.querySelectorAll('[data-retry]').forEach((b: any) => b.addEventListener('click', async () => { await loadStops(); await refreshSchedule(); renderTransit(); }));
-  host.querySelectorAll('[data-loc="go"]').forEach((b: any) => b.addEventListener('click', async () => { await requestLocation(); await loadStops(); await refreshSchedule(); renderTransit(); }));
-  host.querySelectorAll('[data-loc="center"]').forEach((b: any) => b.addEventListener('click', async () => { set({ pos: { ...CENTER, source: 'center' }, geo: { phase: 'idle' } }); await loadStops(); await refreshSchedule(); renderTransit(); }));
+  host.querySelectorAll('[data-retry]').forEach((b: any) => b.addEventListener('click', async () => { await loadStops(); await refreshSchedule(); renderTransit(); bindTransit(); }));
+  host.querySelectorAll('[data-loc="go"]').forEach((b: any) => b.addEventListener('click', async () => { await requestLocation(); await loadStops(); await refreshSchedule(); renderTransit(); bindTransit(); }));
+  host.querySelectorAll('[data-loc="center"]').forEach((b: any) => b.addEventListener('click', async () => { set({ pos: { ...CENTER, source: 'center' }, geo: { phase: 'idle' } }); await loadStops(); await refreshSchedule(); renderTransit(); bindTransit(); }));
   host.querySelectorAll('[data-voice]').forEach((b: any) => b.addEventListener('click', () => {
     const s = selectedStop(); if (!s) return;
     const rows = (s.arrivals_status === 'live' ? s.arrivals : schedArr).slice(0, 3);
     const text = (s.stopName || s.stop_name) + '. ' + (rows.length ? rows.map((a: any) => 'Γραμμή ' + a.line + ', σε ' + a.minutes + ' λεπτά' + (a.toward ? ', προς ' + a.toward : '')).join('. ') + '.' : 'Δεν υπάρχει επόμενη αναχώρηση τώρα.');
-    if (!speak(text)) toast('Δεν βρέθηκε ελληνική φωνή.');
+    const cloud = prefs.cloudVoice();
+    if (voiceInfo().greek) {
+      if (!speak(text)) toast('Δεν βρέθηκε ελληνική φωνή.');
+    } else if (cloud) {
+      unlockAudio();
+      speakCloud(text, cloud).then((ok) => { if (!ok) toast('Η φυσική φωνή δεν ήταν διαθέσιμη — δοκίμασε ξανά.'); });
+    } else {
+      toast('Δεν βρέθηκε ελληνική φωνή — δες τις ρυθμίσεις ενημέρωσης.');
+    }
   }));
 }

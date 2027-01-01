@@ -109,6 +109,7 @@ body.modal-open .app-main { /* keep scroll lock simple */ }
 .hb-tag { display: inline-block; margin-top: 8px; font-size: .68rem; font-weight: 800; letter-spacing: .1em; padding: 3px 9px; border-radius: var(--r-pill); }
 .hb-tag.live { background: rgba(47, 191, 143, .18); color: var(--ok); border: 1px solid rgba(47, 191, 143, .4); }
 .hb-tag.sched { background: rgba(76, 195, 255, .14); color: var(--info); border: 1px solid rgba(76, 195, 255, .35); }
+.hb-alt { margin-top: 6px; font-size: .72rem; font-weight: 700; color: var(--warn); }
 .hero-chips { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
 .chip { display: flex; align-items: center; gap: 7px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); background: rgba(4, 31, 38, .45); color: var(--t-body); padding: 8px 13px; min-height: 44px; cursor: pointer; font-size: .8rem; transition: transform .12s, border-color .15s; }
 .chip b { color: var(--t-strong); }

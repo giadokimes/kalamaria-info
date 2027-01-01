@@ -1,6 +1,6 @@
 // Όψη Υγείας: εφημερίες (ποτέ κενό), νοσοκομεία, έκτακτα.
 import { state, set } from '../lib/store';
-import { athensNow } from '../lib/time';
+import { athensNow, addDays, stampText } from '../lib/time';
 import { esc, icon, toast } from '../ui/dom';
 import { openNowRegular, isHolidayLike } from '../lib/data';
 import { mapLinkAddress, mapLinkCoords, telHref } from './shared';
@@ -66,7 +66,14 @@ export function renderHealth() {
     }
   } else if (tab === 'hospitals') {
     const h = state.hospitals;
+    // Η εφημερία αλλάζει στις 08:00 Αθήνας· πριν από αυτές ισχύει η χθεσινή.
+    const dutyDay = now.minutes < 480 ? addDays(now.dateStr, -1) : now.dateStr;
+    const meta = h && h.meta;
+    const rosterLine = !h ? '' : meta && meta.date
+      ? `<p class="card-foot" style="margin:0 0 12px">Πρόγραμμα εφημεριών για ${esc(meta.date)}${meta.fetched_at ? ' · ενημ. ' + stampText(meta.fetched_at) : ''}${meta.date !== dutyDay ? ' — παλαιότερο της σημερινής εφημερίας, επιβεβαίωσε τηλεφωνικά' : ''}.</p>`
+      : '<p class="card-foot" style="margin:0 0 12px">Η ημερομηνία του προγράμματος εφημεριών είναι άγνωστη (παλαιό αρχείο) — επιβεβαίωσε τηλεφωνικά.</p>';
     body = !h ? '<p class="loading-text">Φόρτωση νοσοκομείων…</p>' :
+      rosterLine +
       `<p class="li-sub" style="margin:0 0 12px">Τμήματα που εφημερεύουν σήμερα. Επιβεβαιώστε τηλεφωνικά. Σε έκτακτη ανάγκη 166 ή 112.</p>` +
       (h.list.length ? h.list.map((x: any) => `<div class="list-item"><div class="li-main"><div class="li-title">${esc(x.name)}</div><div class="li-sub">${esc(x.address || '')}<br>${esc((x.specialties || []).join(' · '))}</div></div>
         <div class="li-actions">${x.distance != null && x.distance < 9000 ? `<span class="dist-badge">${distText(x.distance)}</span>` : ''}${x.phone ? `<a class="icon-btn call" href="${telHref(x.phone)}" aria-label="Κλήση">${icon('phone', 18)}</a>` : ''}${x.lat != null ? `<a class="icon-btn" href="${mapLinkCoords(x.lat, x.lon)}" target="_blank" rel="noopener" aria-label="Χάρτης">${icon('pin', 18)}</a>` : ''}</div></div>`).join('')
@@ -79,10 +86,10 @@ export function renderHealth() {
 
   host.innerHTML = `<h2 class="view-title">Υγεία & εφημερίες</h2>${tabs}<div class="health-body">${body}</div>`;
   const ds = document.getElementById('dir-search');
-  if (ds) ds.addEventListener('input', () => { dirQuery = (ds as HTMLInputElement).value; renderHealth(); const again = document.getElementById('dir-search') as HTMLInputElement; if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); } });
+  if (ds) ds.addEventListener('input', () => { dirQuery = (ds as HTMLInputElement).value; renderHealth(); bindHealth(); const again = document.getElementById('dir-search') as HTMLInputElement; if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); } });
 }
 
 export function bindHealth() {
   const host = document.getElementById('view-health'); if (!host) return;
-  host.querySelectorAll('[data-health]').forEach((b: any) => b.addEventListener('click', () => { set({ healthTab: b.dataset.health }); renderHealth(); }));
+  host.querySelectorAll('[data-health]').forEach((b: any) => b.addEventListener('click', () => { set({ healthTab: b.dataset.health }); renderHealth(); bindHealth(); }));
 }

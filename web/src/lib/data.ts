@@ -187,46 +187,83 @@ export async function loadHospitals() {
   const p = currentPos();
   const withDist = list.map((h: any) => ({ ...h, distance: h.lat != null ? distKm(p.lat, p.lng, h.lat, h.lon) : 9999 }));
   withDist.sort((a: any, b: any) => a.distance - b.distance);
-  set({ hospitals: { list: withDist, ok: list.length > 0, live: liveList.length > 0, ts: liveList.length ? live.ts : base.ts } });
+  set({ hospitals: { list: withDist, ok: list.length > 0, live: liveList.length > 0, ts: liveList.length ? live.ts : base.ts, meta: (base.data && base.data.meta) || null } });
   return state.hospitals;
 }
 
 /* ---------- Στάσεις & επόμενο λεωφορείο ---------- */
+function stopEntry(s: any, catRoutes: Record<string, any[]>, p: any, live: boolean): any {
+  const lat = s.lat != null ? s.lat : s.stop_lat;
+  const lng = s.lng != null ? s.lng : s.stop_lon;
+  return {
+    stop_code: s.stop_code,
+    stopName: s.stopName || s.stop_name,
+    lat, lng,
+    distance: distKm(p.lat, p.lng, lat, lng) * 1000,
+    // ζωντανά stops φέρνουν `lines`· ενοποιούμε με τον στατικό κατάλογο για ωράριο/pills
+    routes: catRoutes[String(s.stop_code)] || (s.lines || []).map((l: any) => ({ route_short_name: l.line })),
+    arrivals: live ? (s.arrivals || []) : [],
+    arrivals_status: live ? (s.arrivals_status || 'live') : 'schedule'
+  };
+}
+function mergeByCode(prev: any[], next: any[]): any[] {
+  const m = new Map<string, any>();
+  for (const s of prev) m.set(String(s.stop_code), s);
+  for (const s of next) m.set(String(s.stop_code), s);
+  return Array.from(m.values());
+}
+function capStops(list: any[], keep: (string | null)[], max = 12): any[] {
+  const keepSet = new Set(keep.filter(Boolean).map(String));
+  const sorted = list.slice().sort((a: any, b: any) => (a.distance || 0) - (b.distance || 0));
+  const out: any[] = [];
+  for (const s of sorted) {
+    if (keepSet.has(String(s.stop_code)) || out.length < max) out.push(s);
+  }
+  return out;
+}
 export async function loadStops() {
   const p = currentPos();
   const cat = await loadCatalog().catch(() => null);
   const catRoutes: Record<string, any[]> = {};
-  for (const s of (cat && cat.stops) || []) catRoutes[String(s.stop_code)] = s.routes || [];
+  const catByCode: Record<string, any> = {};
+  for (const s of (cat && cat.stops) || []) {
+    catRoutes[String(s.stop_code)] = s.routes || [];
+    catByCode[String(s.stop_code)] = s;
+  }
+  const favs = local.get<string[]>('favs', []);
+  // Η επιλογή στάσης είναι sticky: αλλάζει ΜΟΝΟ με ρητή ενέργεια χρήστη (chip/αναζήτηση).
+  // Ποτέ αυτόματα λόγω ανανέωσης τηλεματικής ή αλλαγής θέσης.
+  const savedSel = state.selected || local.get<string>('stop', null);
+  const ensureSel = (list: any[]): any[] => {
+    if (!savedSel || list.some((s) => String(s.stop_code) === String(savedSel))) return list;
+    const c = catByCode[String(savedSel)];
+    if (c) return list.concat(stopEntry(c, catRoutes, p, false));
+    const prev = (state.stops || []).find((s: any) => String(s.stop_code) === String(savedSel));
+    if (prev) return list.concat({ ...prev, arrivals: [], arrivals_status: 'schedule' });
+    return list;
+  };
   // 1) Άμεσα: στάσεις από τον στατικό κατάλογο (ωράριο GTFS) — ποτέ κενή οθόνη.
   const near = await nearestStops(p, 8);
-  const favs = local.get<string[]>('favs', []);
-  const pickSel = (codes: string[]) => {
-    let sel = state.selected || local.get<string>('stop', null);
-    if (!sel || codes.indexOf(String(sel)) < 0) sel = favs.find((f) => codes.includes(f)) || codes[0] || null;
-    return sel;
-  };
-  let stops = near.map((s: any) => ({ stop_code: s.stop_code, stopName: s.stop_name, lat: s.stop_lat, lng: s.stop_lon, distance: s.distance, routes: s.routes, arrivals: [], arrivals_status: 'schedule' }));
-  let sel = pickSel(stops.map((s: any) => String(s.stop_code)));
+  const stops = ensureSel(near.map((s: any) => stopEntry(s, catRoutes, p, false)));
+  const codes = stops.map((s: any) => String(s.stop_code));
+  const sel = savedSel && codes.includes(String(savedSel)) ? String(savedSel)
+    : (favs.find((f) => codes.includes(f)) || codes[0] || null);
   set({ stops, selected: sel, stopsLive: false, stopsTs: null });
-  if (sel) local.set('stop', sel);
   await computeNextBus();
 
   // 2) Αναβάθμιση σε ζωντανή τηλεματική μόλις απαντήσει.
   const r = await api('/api/oasth/live?lat=' + p.lat + '&lng=' + p.lng, 14000);
   const liveStops = (r.data && r.data.stops) || [];
   if (liveStops.length) {
-    stops = liveStops.map((s: any) => ({
-      ...s,
-      distance: s.distance != null ? s.distance : distKm(p.lat, p.lng, s.lat, s.lng) * 1000,
-      // ζωντανά stops φέρνουν `lines`· ενοποιούμε με τον στατικό κατάλογο για ωράριο/pills
-      routes: catRoutes[String(s.stop_code)] || (s.lines || []).map((l: any) => ({ route_short_name: l.line }))
-    }));
-    sel = pickSel(stops.map((s: any) => String(s.stop_code)));
-    set({ stops, selected: sel, stopsLive: true, stopsTs: r.ts });
-    if (sel) local.set('stop', sel);
+    // Ένωση στατικών + ζωντανών: οι στάσεις δεν εξαφανίζονται όταν η τηλεματική
+    // επιστρέφει λιγότερες/διαφορετικές στάσεις, και η επιλογή δεν αλλάζει μόνη της.
+    let merged = mergeByCode(stops, liveStops.map((s: any) => stopEntry(s, catRoutes, p, true)));
+    merged = capStops(merged, [sel, ...favs]);
+    merged = ensureSel(merged);
+    set({ stops: merged, selected: sel, stopsLive: true, stopsTs: r.ts });
     await computeNextBus();
   }
-  return stops;
+  return state.stops;
 }
 export function selectedStop(): any {
   const stops = state.stops || [];

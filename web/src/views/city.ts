@@ -61,10 +61,10 @@ export function bindCity() {
     if (k === 'news') await loadNews();
     if (k === 'notices') await loadNotices();
     if (k === 'airport') await loadAirport();
-    renderCity();
+    renderCity(); bindCity();
   }));
   host.querySelectorAll('[data-airport-tab]').forEach((b: any) => b.addEventListener('click', () => {
     setAirportTab(b.dataset.airportTab);
-    renderCity();
+    renderCity(); bindCity();
   }));
 }

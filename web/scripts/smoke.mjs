@@ -81,6 +81,8 @@ check('health view active', await until(() => $('#view-health').classList.contai
 check('pharmacy duty-state OR duty list shown', await until(() => $('#view-health .state-block.warn') || $$('#view-health .list-item').length > 0));
 check('pharmacy directory populated', await until(() => $$('#view-health .dir-list .list-item').length >= 10));
 check('emergency phones reachable', await until(() => { $('#view-health [data-health="emergency"]').click(); return $$('#view-health .em-card').length >= 4; }));
+$('#view-health [data-health="hospitals"]').click();
+check('hospitals roster date honesty line', await until(() => /Πρόγραμμα εφημεριών για|ημερομηνία του προγράμματος εφημεριών είναι άγνωστη/.test($('#view-health').textContent)));
 
 // transit
 $('#bottom-nav [data-view="transit"]').click();
@@ -88,13 +90,31 @@ check('transit view active', await until(() => $('#view-transit').classList.cont
 check('stop chips populated', await until(() => $$('#view-transit .stop-chip').length >= 3));
 check('arrivals or explicit state', await until(() => $$('#view-transit .arr-row').length > 0 || $('#view-transit .state-block')));
 check('line pills present', await until(() => $$('#view-transit .line-pill').length >= 1));
+// Regression: η επιλεγμένη στάση δεν αλλάζει μόνη της σε ανανέωση/τηλεματική.
+const chips0 = $$('#view-transit .stop-chip');
+if (chips0.length > 1) {
+  chips0[1].click();
+  await until(() => { const a = $('#view-transit .stop-chip.active'); return a && a.dataset.code === chips0[1].dataset.code; });
+  const codeSel = chips0[1].dataset.code;
+  $('#view-transit [data-retry]').click();
+  check('selected stop survives refresh (sticky)', await until(() => { const a = $('#view-transit .stop-chip.active'); return a && a.dataset.code === codeSel; }, 15000));
+  check('selected stop still listed after live merge', await until(() => $$('#view-transit .stop-chip').some((c) => c.dataset.code === codeSel)));
+}
+check('voice dead-end offers cloud-voice settings', await until(() => $('#view-transit .voice-note [data-action="briefing-settings"]') || $('#view-transit [data-voice="1"]:not([disabled])')));
 if (!$('#view-transit .line-pill')) {
 }
 
 // line modal: pick a line that exists in the static OSETH index
 const indexDisplays = JSON.parse(readFileSync(join(root, 'data/oseth_lines_index.json'), 'utf8')).lines.map((l) => l.display);
-const pills = $$('#view-transit .line-pill');
-const indexedPill = pills.find((p) => indexDisplays.includes(p.dataset.line)) || pills[0];
+let pills = $$('#view-transit .line-pill');
+let indexedPill = pills.find((p) => indexDisplays.includes(p.dataset.line));
+if (!indexedPill) {
+  // Η τρέχουσα στάση μπορεί να έχει μόνο μη-ευρετηριασμένες γραμμές· βρες στάση με ευρετηριασμένη.
+  $$('#view-transit .stop-chip')[0].click();
+  await until(() => $$('#view-transit .line-pill').some((p) => indexDisplays.includes(p.dataset.line)));
+  pills = $$('#view-transit .line-pill');
+  indexedPill = pills.find((p) => indexDisplays.includes(p.dataset.line));
+}
 if (indexedPill) indexedPill.click();
 check('line modal opens with timetable/route', await until(() => !$('#modal-overlay').hidden && ($('#modal-body .time-chip') || $('#modal-body .seq-list li'))));
 window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

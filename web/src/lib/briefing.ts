@@ -4,10 +4,10 @@
 // Αρχές: ό,τι δεν φορτώθηκε έγκαιρα ΠΑΡΑΛΕΙΠΕΤΑΙ· «σε N λεπτά» μόνο ζωντανά.
 // Το κείμενο υπάρχει αόρατο (sr-only) για αναγνώστες οθόνης. Καμία αυτόματη εκφώνηση.
 import { state, set } from './store';
-import { api, API_BASE } from './api';
+import { api } from './api';
 import { athensNow, ageMin, pad, slot, stampText } from './time';
 import { normGr, normLine } from './text';
-import { voiceInfo, speak, stopSpeak, isSpeaking } from './voice';
+import { voiceInfo, speak, stopSpeak, isSpeaking, speakCloud, unlockAudio } from './voice';
 import { currentPos } from './geo';
 import * as prefs from './prefs';
 import { esc, icon, $, openModal } from '../ui/dom';
@@ -17,10 +17,6 @@ let lastText = '';
 let note = '';
 let updatedTs: number | null = null;
 let speakTimer: any = 0;
-let audio: HTMLAudioElement | null = null;
-let audioUrl: string | null = null;
-/* Σιωπηλό WAV για ξεκλείδωμα του Audio element στο iOS μέσα στο πάτημα. */
-const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const DEFAULT_NOTE = 'Πάτα το κουμπί για να ακούσεις ώρα, καιρό, λεωφορείο και κίνηση.';
 
 /* ---------- ονόματα για το αυτί ---------- */
@@ -260,11 +256,10 @@ function setBtn(busyState: boolean, speaking: boolean) {
 }
 function isPlaying(): boolean {
   const ss = 'speechSynthesis' in window ? speechSynthesis : null;
-  return isSpeaking() || !!(ss && (ss.speaking || ss.pending)) || !!(audio && !audio.paused && !audio.ended);
+  return isSpeaking() || !!(ss && (ss.speaking || ss.pending));
 }
 export function stopAll() {
   stopSpeak();
-  if (audio) { try { audio.pause(); } catch (e) {} }
   clearInterval(speakTimer);
   speakTimer = 0;
   busy = false;
@@ -303,32 +298,6 @@ function speakDevice(fallbackNote: string) {
   }, 1500);
 }
 
-function speakCloud(voiceKey: string) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 15000);
-  return fetch(API_BASE + '/api/tts', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: lastText, voice: voiceKey }),
-    signal: ctrl.signal
-  }).then((r) => {
-    clearTimeout(timer);
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return r.blob();
-  }).then((blob) => {
-    if (audioUrl) { try { URL.revokeObjectURL(audioUrl); } catch (e) {} }
-    audioUrl = URL.createObjectURL(blob);
-    (audio as HTMLAudioElement).src = audioUrl;
-    return (audio as HTMLAudioElement).play();
-  }).then(() => {
-    setBtn(false, true);
-    watchPlayback();
-  }).catch(() => {
-    clearTimeout(timer);
-    speakDevice('Η φυσική φωνή δεν ήταν διαθέσιμη — ακούγεται η φωνή της συσκευής.');
-  });
-}
-
 /* ---------- κύκλος: πάτημα → φρέσκα δεδομένα → ομιλία ---------- */
 export function play(): Promise<void> {
   if (busy) return Promise.resolve();
@@ -339,14 +308,7 @@ export function play(): Promise<void> {
   setBtn(true, false);
   setNote('');
   /* Ξεκλείδωμα του Audio μέσα στο πάτημα (απαραίτητο σε iOS). */
-  if (cloudKey) {
-    try {
-      if (!audio) audio = new Audio();
-      audio.src = SILENT_WAV;
-      const p = audio.play();
-      if (p && p.catch) p.catch(() => {});
-    } catch (e) { audio = null; }
-  }
+  if (cloudKey) unlockAudio();
   const dest = prefs.dest();
   const userName = prefs.name();
 
@@ -382,7 +344,12 @@ export function play(): Promise<void> {
     if (ctx.ring && ctx.ring.stale) notes.push('Τα δεδομένα κίνησης είναι παλαιότερα των 30 λεπτών.');
     setNote(notes.join(' '));
     busy = false;
-    if (cloudKey && audio) return speakCloud(cloudKey);
+    if (cloudKey) {
+      return speakCloud(lastText, cloudKey).then((ok) => {
+        if (ok) { setBtn(false, true); watchPlayback(); }
+        else speakDevice('Η φυσική φωνή δεν ήταν διαθέσιμη — ακούγεται η φωνή της συσκευής.');
+      });
+    }
     speakDevice('');
   }).catch(() => {
     busy = false;

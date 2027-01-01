@@ -58,21 +58,24 @@ def find_excel_url():
         month_str = MONTHS_MAP[target_month]
         year_short = str(target_year)[-2:]
         
-        # Ο φάκελος uploads είναι συνήθως ο προηγούμενος μήνας από τον μήνα του αρχείου
+        # Ο φάκελος uploads είναι συνήθως ο προηγούμενος μήνας από τον μήνα του αρχείου·
+        # δοκιμάζουμε και τον ίδιο μήνα (ορισμένες αναρτήσεις καθυστερούν).
         upload_month = target_month - 1 if target_month > 1 else 12
         upload_year = target_year if target_month > 1 else target_year - 1
-        
+        folders = [(upload_year, upload_month), (target_year, target_month)]
+
         # Δοκιμάζουμε εκδόσεις v1 έως v5
-        for v in range(1, 6):
-            url = f"https://www.3ype.gr/wp-content/uploads/{upload_year}/{upload_month:02d}/ef_{month_str}{year_short}_v{v}.xlsx"
-            try:
-                # Στέλνουμε ένα μικρό HEAD request για να δούμε αν το αρχείο υπάρχει
-                res = requests.head(url, headers=HEADERS, timeout=5)
-                if res.status_code == 200:
-                    print(f"Βρέθηκε το αρχείο: {url}")
-                    return url
-            except:
-                pass
+        for (uy, um) in folders:
+            for v in range(1, 6):
+                url = f"https://www.3ype.gr/wp-content/uploads/{uy}/{um:02d}/ef_{month_str}{year_short}_v{v}.xlsx"
+                try:
+                    # Στέλνουμε ένα μικρό HEAD request για να δούμε αν το αρχείο υπάρχει
+                    res = requests.head(url, headers=HEADERS, timeout=5)
+                    if res.status_code == 200:
+                        print(f"Βρέθηκε το αρχείο: {url}")
+                        return url
+                except:
+                    pass
                 
     raise Exception("Δεν βρέθηκε κανένα αρχείο Excel με τους γνωστούς συνδυασμούς.")
 
@@ -116,7 +119,15 @@ def fetch_and_parse():
         if len(specs) > 0:
             info = HOSPITAL_INFO.get(hosp_name, {"address": "Δ/νση μη διαθέσιμη", "phone": None})
             result.append({"name": hosp_name, "address": info["address"], "phone": info["phone"], "specialties": sorted(specs)})
-    return result
+    # Ρητή ημερομηνία/πηγή ώστε η εφαρμογή να μην παρουσιάζει παλαιό πρόγραμμα ως τρέχον.
+    return {
+        "hospitals": result,
+        "meta": {
+            "date": target_date_str,
+            "source_url": excel_url,
+            "fetched_at": datetime.now(ATHENS).isoformat(timespec="seconds"),
+        },
+    }
 
 if __name__ == "__main__":
     try:
@@ -124,9 +135,9 @@ if __name__ == "__main__":
     except Exception as exc:
         print(f"Σφάλμα: {exc}")
         sys.exit(1)          # fail the workflow, keep the last good hospitals.json
-    if not data:
+    if not data or not data.get("hospitals"):
         print("Κενό αποτέλεσμα: το hospitals.json ΔΕΝ αντικαταστάθηκε.")
         sys.exit(1)
     with open("hospitals.json", "w", encoding="utf-8") as f:
-        json.dump({"hospitals": data}, f, ensure_ascii=False, indent=2)
-    print(f"Αποθηκεύτηκαν {len(data)} νοσοκομεία στο hospitals.json")
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    print(f"Αποθηκεύτηκαν {len(data['hospitals'])} νοσοκομεία στο hospitals.json (εφημερία {data['meta']['date']})")

@@ -2,7 +2,7 @@
 import { state, set } from '../lib/store';
 import { athensNow, slot, greeting, humanMin, stampText } from '../lib/time';
 import { esc, icon } from '../ui/dom';
-import { metroStatus, weatherIcon } from '../lib/data';
+import { metroStatus, weatherIcon, selectedStop } from '../lib/data';
 import { briefingCard } from '../lib/briefing';
 import { freshnessBanner } from './shared';
 
@@ -12,12 +12,16 @@ export function renderNow() {
   const nb = state.nextBus; const metro = metroStatus(now); const w = state.weather; const tr = state.traffic;
   const ph = state.pharmacies;
 
+  const selStop = selectedStop();
+  const selName = selStop ? (selStop.stopName || selStop.stop_name) : '';
+  const altStop = nb && selName && nb.stop !== selName;
   const heroBus = nb
     ? `<div class="hero-bus">
          <div class="hb-count"><span class="hb-num">${nb.minutes <= 0 ? 'Τώρα' : nb.minutes}</span>${nb.minutes <= 0 ? '' : '<span class="hb-unit">λεπτά</span>'}</div>
          <div class="hb-info">
            <div class="hb-line"><span class="line-badge">${esc(nb.line)}</span><span class="hb-toward">${esc(nb.toward || '')}</span></div>
            <div class="hb-stop">${icon('pin', 14)} ${esc(nb.stop || '')}</div>
+           ${altStop ? '<div class="hb-alt">Αναχώρηση από άλλη στάση — η επιλεγμένη δεν έχει υπηρεσία τώρα</div>' : ''}
            <div class="hb-tag ${nb.live ? 'live' : 'sched'}">${nb.live ? 'ΖΩΝΤΑΝΗ ΑΦΙΞΗ' : 'ΚΑΤΑ ΠΡΟΓΡΑΜΜΑ' + (nb.hhmm ? ' · ' + esc(nb.hhmm) + (nb.plus ? ' (+1)' : '') : '')}</div>
          </div>
        </div>`
