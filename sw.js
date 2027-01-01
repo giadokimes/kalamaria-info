@@ -1,161 +1,82 @@
-/* Καλαμαριά-info — service worker v47
- * v42: αφαιρέθηκε το logo-kalamaria.png από το precache (265 KB, δεν χρησιμοποιείται).
- * Στρατηγική: HTML/JS/CSS/data indexes -> network-first· shards -> SWR· εικόνες -> cache-first.
+/* Καλαμαριά Σήμερα v4 — service worker.
+ * Shell: network-first. Data indexes: network-first + cache fallback.
+ * GTFS shards & catalogs: stale-while-revalidate. Assets/images/fonts: cache-first.
+ * Live API (cross-origin, CORS): stale-while-revalidate so last-good survives offline.
  */
+const VERSION = 'kalamaria-info-pro-v1';
+const SHELL = ['./', './index.html', './manifest.json', './logo-argo.svg', './icon-192.png', './upgrade.css'];
+const NET_FIRST = ['/notices.json', '/hospitals.json', '/data/pharmacies.json', '/data/freshness.json', '/data/oseth_lines_index.json', '/data/service_calendar.json', '/data/timetable_index.json'];
 
-const VERSION = 'v51';
-const CACHE_PREFIX = 'kalamaria-info-';
-const CACHE_NAME = CACHE_PREFIX + VERSION;
-const KEEP_GENERATIONS = 2;
-const NET_TIMEOUT = 3500;
-
-const SHELL = [
-  './',
-  './index.html',
-  './style.css',
-  './manifest.json',
-  './geo.js',
-  './metro.js',
-  './lines-modal.js',
-  './js/core.js',
-  './js/settings.js',
-  './js/transit.js',
-  './js/city.js',
-  './js/services.js',
-  './js/briefing.js',
-  './js/boot.js',
-  './js/shell.js',
-  './geo/kalamaria-geo.json',
-  './icon-192.png',
-  './icon-512.png',
-  './icon-maskable-512.png',
-  './apple-touch-icon.png',
-  './logo-argo.svg'
-];
-
-const NETWORK_FIRST = [
-  '/notices.json',
-  '/data/freshness.json',
-  '/data/stop_lines.json',
-  '/data/oseth_stops.json',
-  '/data/oseth_lines_index.json',
-  '/data/timetable_index.json',
-  '/data/service_calendar.json',
-  '/data/gtfs_report.json'
-];
-
-self.addEventListener('install', (event) => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    await Promise.all(
-      SHELL.map((u) => cache.add(new Request(u, { cache: 'reload' })).catch(() => null))
-    );
+self.addEventListener('install', (e) => {
+  e.waitUntil((async () => {
+    const c = await caches.open(VERSION);
+    await Promise.all(SHELL.map((u) => c.add(new Request(u, { cache: 'reload' })).catch(() => null)));
     await self.skipWaiting();
   })());
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil((async () => {
+self.addEventListener('activate', (e) => {
+  e.waitUntil((async () => {
     const keys = await caches.keys();
-    const mine = keys.filter((k) => k.indexOf(CACHE_PREFIX) === 0);
-    const num = (k) => { const m = /v(\d+)$/.exec(k); return m ? parseInt(m[1], 10) : 0; };
-    mine.sort((a, b) => num(b) - num(a));
-    await Promise.all(mine.slice(KEEP_GENERATIONS).map((k) => caches.delete(k)));
+    // Drop older caches of this same app (prefix kalamaria-info-) but leave other apps alone.
+    await Promise.all(keys.filter((k) => k !== VERSION && k.indexOf('kalamaria-info-') === 0).map((k) => caches.delete(k)));
+    await self.clients.claim();
   })());
 });
 
-self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
-});
+self.addEventListener('message', (e) => { if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });
 
-function timedFetch(request, ms) {
+function timed(req, ms) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
-  return fetch(request, { signal: ctrl.signal, cache: 'no-cache' })
-    .finally(() => clearTimeout(t));
+  return fetch(req, { signal: ctrl.signal, cache: 'no-cache' }).finally(() => clearTimeout(t));
 }
-
-function offline() {
-  return new Response('Offline', {
-    status: 503,
-    headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-  });
-}
-
-async function networkFirst(request, fallbackUrl) {
-  const cache = await caches.open(CACHE_NAME);
+async function netFirst(req, fallback) {
+  const c = await caches.open(VERSION);
   try {
-    const res = await timedFetch(request, NET_TIMEOUT);
-    if (res && res.ok) {
-      cache.put(request, res.clone()).catch(() => {});
-      return res;
-    }
-    throw new Error('bad response');
+    const res = await timed(req, 3500);
+    if (res && res.ok) { c.put(req, res.clone()).catch(() => {}); return res; }
+    throw new Error('bad');
   } catch (e) {
-    const hit = await cache.match(request);
+    const hit = await c.match(req);
     if (hit) return hit;
-    if (fallbackUrl) {
-      const fb = await cache.match(fallbackUrl);
-      if (fb) return fb;
-    }
-    return offline();
+    if (fallback) { const fb = await c.match(fallback); if (fb) return fb; }
+    return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain;charset=utf-8' } });
   }
 }
-
-async function staleWhileRevalidate(request) {
-  const cache = await caches.open(CACHE_NAME);
-  const hit = await cache.match(request);
-  const network = fetch(request).then((res) => {
-    if (res && res.ok) cache.put(request, res.clone()).catch(() => {});
-    return res;
-  }).catch(() => null);
+async function swr(req) {
+  const c = await caches.open(VERSION);
+  const hit = await c.match(req);
+  const net = fetch(req).then((res) => { if (res && (res.ok || res.type === 'opaque')) c.put(req, res.clone()).catch(() => {}); return res; }).catch(() => null);
   if (hit) return hit;
-  const res = await network;
-  return res || offline();
+  const res = await net;
+  return res || new Response('Offline', { status: 503 });
+}
+async function cacheFirst(req) {
+  const c = await caches.open(VERSION);
+  const hit = await c.match(req);
+  if (hit) return hit;
+  try { const res = await fetch(req); if (res && (res.ok || res.type === 'opaque')) c.put(req, res.clone()).catch(() => {}); return res; }
+  catch (e) { return new Response('Offline', { status: 503 }); }
 }
 
-async function cacheFirst(request) {
-  const cache = await caches.open(CACHE_NAME);
-  const hit = await cache.match(request);
-  if (hit) return hit;
-  try {
-    const res = await fetch(request);
-    if (res && res.ok) cache.put(request, res.clone()).catch(() => {});
-    return res;
-  } catch (e) {
-    return offline();
-  }
-}
-
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
   if (req.method !== 'GET') return;
-
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-  if (url.pathname.indexOf('/api/') >= 0) return;
 
-  if (req.mode === 'navigate') {
-    event.respondWith(networkFirst(req, './index.html'));
-    return;
+  if (req.mode === 'navigate') { e.respondWith(netFirst(req, './index.html')); return; }
+
+  if (url.origin === self.location.origin) {
+    const p = url.pathname;
+    if (NET_FIRST.some((x) => p.endsWith(x))) { e.respondWith(netFirst(req, null)); return; }
+    if (p.indexOf('/data/lines/') >= 0 || p.indexOf('/data/timetable/') >= 0 || p.endsWith('oasth_staseis_kalamarias.json') || p.endsWith('oasth_grammes_kalamarias.json')) { e.respondWith(swr(req)); return; }
+    if (p.indexOf('/assets/') >= 0 || /\.(png|jpg|svg|webp|woff2?)$/.test(p)) { e.respondWith(cacheFirst(req)); return; }
+    e.respondWith(netFirst(req, null)); return;
   }
 
-  const path = url.pathname;
-
-  if (NETWORK_FIRST.some((p) => path.endsWith(p))) {
-    event.respondWith(networkFirst(req, null));
-    return;
+  // Cross-origin: live API + fonts -> stale-while-revalidate (last-good offline).
+  if (url.hostname.endsWith('workers.dev') || url.hostname === 'fonts.gstatic.com' || url.hostname === 'fonts.googleapis.com') {
+    e.respondWith(swr(req)); return;
   }
-
-  if (path.indexOf('/data/lines/') >= 0 || path.indexOf('/data/timetable/') >= 0) {
-    event.respondWith(staleWhileRevalidate(req));
-    return;
-  }
-
-  if (path.endsWith('.png') || path.endsWith('.jpg') || path.endsWith('.svg') || path.endsWith('.webp')) {
-    event.respondWith(cacheFirst(req));
-    return;
-  }
-
-  event.respondWith(networkFirst(req, null));
 });

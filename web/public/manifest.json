@@ -1,0 +1,87 @@
+{
+  "id": "./index.html",
+  "name": "Καλαμαριά-info",
+  "short_name": "Καλαμαριά",
+  "description": "Άμεση πληροφόρηση για την Καλαμαριά: λεωφορεία, μετρό, κίνηση, καιρός, εφημερίες, νέα.",
+  "lang": "el",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait",
+  "background_color": "#062A33",
+  "theme_color": "#062A33",
+  "categories": [
+    "navigation",
+    "utilities",
+    "travel"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "logo-argo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Λεωφορεία",
+      "short_name": "Λεωφορεία",
+      "url": "./index.html?view=transit",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Φαρμακεία",
+      "short_name": "Φαρμακεία",
+      "url": "./index.html?view=health",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Μετρό & Κίνηση",
+      "short_name": "Πόλη",
+      "url": "./index.html?view=city",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

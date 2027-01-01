@@ -2,7 +2,7 @@
   "id": "./index.html",
   "name": "Καλαμαριά-info",
   "short_name": "Καλαμαριά",
-  "description": "Κίνηση, λεωφορεία, μετρό, εφημερεύοντα φαρμακεία και τοπικά νέα για την Καλαμαριά.",
+  "description": "Άμεση πληροφόρηση για την Καλαμαριά: λεωφορεία, μετρό, κίνηση, καιρός, εφημερίες, νέα.",
   "lang": "el",
   "dir": "ltr",
   "start_url": "./index.html",
@@ -13,8 +13,8 @@
     "minimal-ui"
   ],
   "orientation": "portrait",
-  "background_color": "#4A0004",
-  "theme_color": "#A10009",
+  "background_color": "#062A33",
+  "theme_color": "#062A33",
   "categories": [
     "navigation",
     "utilities",
@@ -72,9 +72,9 @@
       ]
     },
     {
-      "name": "Μετρό",
-      "short_name": "Μετρό",
-      "url": "./index.html?view=metro",
+      "name": "Μετρό & Κίνηση",
+      "short_name": "Πόλη",
+      "url": "./index.html?view=city",
       "icons": [
         {
           "src": "icon-192.png",

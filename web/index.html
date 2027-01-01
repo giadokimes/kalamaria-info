@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Καλαμαριά Σήμερα — η πόλη σου με μια ματιά</title>
+<meta name="description" content="Άμεση πληροφόρηση για την Καλαμαριά: επόμενα λεωφορεία, μετρό, κίνηση, καιρός, εφημερεύοντα φαρμακεία, νοσοκομεία και τοπικά νέα — με μια ματιά.">
+<meta name="theme-color" content="#062A33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Καλαμαριά">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="el_GR">
+<meta property="og:site_name" content="Καλαμαριά Σήμερα">
+<meta property="og:title" content="Καλαμαριά Σήμερα — η πόλη σου με μια ματιά">
+<meta property="og:description" content="Επόμενα λεωφορεία, μετρό, κίνηση, καιρός, εφημερίες και νέα της Καλαμαριάς σε μία οθόνη.">
+<meta property="og:url" content="https://kalamaria-info.pages.dev/">
+<meta property="og:image" content="https://kalamaria-info.pages.dev/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://kalamaria-info.pages.dev/og-image.png">
+<link rel="canonical" href="https://kalamaria-info.pages.dev/">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" href="./logo-argo.svg" type="image/svg+xml" sizes="any">
+<link rel="alternate icon" href="./icon-192.png" type="image/png" sizes="192x192">
+<link rel="manifest" href="./manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&family=Noto+Sans+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/upgrade.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Μετάβαση στο περιεχόμενο</a>
+<div class="bg-layer" aria-hidden="true"><div class="bg-aurora"></div><div class="bg-grain"></div></div>
+
+<header class="app-header" id="app-header">
+  <div class="header-inner">
+    <button class="brand" id="brand-home" aria-label="Καλαμαριά Σήμερα — αρχική">
+      <img src="./logo-argo.svg" alt="" width="34" height="34" aria-hidden="true">
+      <span class="brand-text"><b>Καλαμαριά</b><em>Σήμερα</em></span>
+    </button>
+    <div class="header-clock" id="header-clock" aria-live="off"><span class="hc-time">--:--</span><span class="hc-date"></span></div>
+    <div class="header-actions">
+      <button class="icon-btn" id="btn-search" aria-label="Αναζήτηση" title="Αναζήτηση"></button>
+      <button class="icon-btn" id="btn-alerts" aria-label="Ειδοποιήσεις" title="Ειδοποιήσεις"><span class="badge" id="alerts-badge" hidden>0</span></button>
+      <button class="icon-btn" id="btn-textsize" aria-label="Μεγάλη γραμματοσειρά" aria-pressed="false" title="Μεγάλη γραμματοσειρά">A+</button>
+      <button class="icon-btn" id="btn-contrast" aria-label="Υψηλή αντίθεση" aria-pressed="false" title="Υψηλή αντίθεση"></button>
+      <button class="icon-btn" id="btn-install" aria-label="Εγκατάσταση εφαρμογής" title="Εγκατάσταση" hidden></button>
+    </div>
+  </div>
+</header>
+
+<div class="alert-banner" id="alert-banner" role="alert" hidden></div>
+
+<main id="main" class="app-main" tabindex="-1">
+  <section id="view-now" class="view active" role="region" aria-label="Τώρα"></section>
+  <section id="view-transit" class="view" role="region" aria-label="Μεταφορές"></section>
+  <section id="view-health" class="view" role="region" aria-label="Υγεία"></section>
+  <section id="view-city" class="view" role="region" aria-label="Πόλη"></section>
+</main>
+
+<nav class="bottom-nav" id="bottom-nav" aria-label="Κύρια πλοήγηση">
+  <button class="nav-item active" data-view="now" aria-current="page"><span class="nav-ico"></span><span>Τώρα</span></button>
+  <button class="nav-item" data-view="transit"><span class="nav-ico"></span><span>ΜΜΜ</span></button>
+  <button class="nav-item" data-view="health"><span class="nav-ico"></span><span>Υγεία</span></button>
+  <button class="nav-item" data-view="city"><span class="nav-ico"></span><span>Πόλη</span></button>
+</nav>
+
+<div class="overlay" id="search-overlay" hidden>
+  <div class="overlay-panel" role="dialog" aria-modal="true" aria-label="Αναζήτηση">
+    <div class="search-head">
+      <input type="search" id="search-input" placeholder="Στάση, γραμμή, φαρμακείο, υπηρεσία…" autocomplete="off" aria-label="Αναζήτηση">
+      <button class="icon-btn" id="search-close" aria-label="Κλείσιμο αναζήτησης"></button>
+    </div>
+    <div class="search-results" id="search-results"></div>
+  </div>
+</div>
+
+<div class="overlay" id="modal-overlay" hidden>
+  <div class="overlay-panel modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-head"><h2 id="modal-title"></h2><button class="icon-btn" id="modal-close" aria-label="Κλείσιμο"></button></div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<noscript><div class="noscript-box">Η εφαρμογή χρειάζεται JavaScript για ζωντανές αφίξεις, εφημερίες και κίνηση. Ενεργοποίησε JavaScript ή δες τις επίσημες πηγές: ΟΑΣΘ, ΟΣΕΘ, ΦΣΘ.</div></noscript>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
