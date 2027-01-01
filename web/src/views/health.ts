@@ -51,17 +51,20 @@ export function renderHealth() {
             <li>${icon('alert', 15)} Σε επείγον περιστατικό κάλεσε <a href="tel:166">166</a> ή <a href="tel:112">112</a> — μην περιμένεις φαρμακείο.</li>
           </ul></div>`;
         if (!holiday) {
-          const openReg = ph.directory.filter((x: any) => openNowRegular(ph.regular, now));
+          const dutyNames0 = new Set((ph.dutyToday || []).map((x: any) => (x.name || '').toUpperCase()));
+          const openReg = ph.directory.filter((x: any) => !dutyNames0.has((x.name || '').toUpperCase()) && openNowRegular(ph.regular, now));
           if (openReg.length) head += `<div class="status-line info"><b>Ανοιχτά τώρα κατά τυπικό ωράριο ΦΣΘ</b><span>εκτός εφημερίας — επιβεβαίωσε τηλεφωνικά</span></div>` + openReg.slice(0, 6).map((x: any) => pharmCard(x, { regular: true })).join('');
         }
       }
       const q = dirQuery.trim().toUpperCase();
-      const dir = ph.directory.filter((x: any) => !q || (x.name || '').toUpperCase().includes(q) || (x.address || '').toUpperCase().includes(q));
+      // Ο κατάλογος δεν επαναλαμβάνει τα εφημερεύοντα που ήδη εμφανίζονται στην κορυφή.
+      const dutyNames = new Set((ph.dutyToday || []).map((x: any) => (x.name || '').toUpperCase()));
+      const dir = ph.directory.filter((x: any) => !dutyNames.has((x.name || '').toUpperCase()) && (!q || (x.name || '').toUpperCase().includes(q) || (x.address || '').toUpperCase().includes(q)));
       body = head + `
         <section class="card"><div class="card-head"><h3>${icon('health', 18)} Κατάλογος φαρμακείων Καλαμαριάς</h3><span class="count">${dir.length}</span></div>
           <input class="dir-search" id="dir-search" type="search" placeholder="Αναζήτηση ονόματος ή δρόμου…" value="${esc(dirQuery)}" aria-label="Αναζήτηση φαρμακείου">
           <div class="dir-list">${dir.map((x: any) => pharmCard(x)).join('') || '<p class="card-foot">Δεν βρέθηκε φαρμακείο.</p>'}</div>
-          <p class="card-foot">${esc(ph.meta.directory_note || '')} Πλήρης λίστα: <a href="${esc((ph.meta.source_urls || {}).duty || 'https://open247.gr/efimeries/kalamaria/')}" target="_blank" rel="noopener">open247 / ΦΣΘ</a>.</p>
+          <p class="card-foot">${esc(ph.meta.directory_note || '')}${ph.dutyToday.length ? ' Τα εφημερεύοντα εμφανίζονται στην κορυφή και δεν επαναλαμβάνονται εδώ.' : ''} Πλήρης λίστα: <a href="${esc((ph.meta.source_urls || {}).duty || 'https://open247.gr/efimeries/kalamaria/')}" target="_blank" rel="noopener">open247 / ΦΣΘ</a>.</p>
         </section>`;
     }
   } else if (tab === 'hospitals') {
@@ -70,7 +73,7 @@ export function renderHealth() {
     const dutyDay = now.minutes < 480 ? addDays(now.dateStr, -1) : now.dateStr;
     const meta = h && h.meta;
     const rosterLine = !h ? '' : meta && meta.date
-      ? `<p class="card-foot" style="margin:0 0 12px">Πρόγραμμα εφημεριών για ${esc(meta.date)}${meta.fetched_at ? ' · ενημ. ' + stampText(meta.fetched_at) : ''}${meta.date !== dutyDay ? ' — παλαιότερο της σημερινής εφημερίας, επιβεβαίωσε τηλεφωνικά' : ''}.</p>`
+      ? `<p class="card-foot" style="margin:0 0 12px">Πρόγραμμα εφημεριών για ${esc(meta.date)}${meta.fetched_at ? ' · ενημ. ' + stampText(meta.fetched_at) : ''}${meta.date !== dutyDay ? ' — παλαιότερο της σημερινής εφημερίας' : ''}.</p>`
       : '<p class="card-foot" style="margin:0 0 12px">Η ημερομηνία του προγράμματος εφημεριών είναι άγνωστη (παλαιό αρχείο) — επιβεβαίωσε τηλεφωνικά.</p>';
     body = !h ? '<p class="loading-text">Φόρτωση νοσοκομείων…</p>' :
       rosterLine +

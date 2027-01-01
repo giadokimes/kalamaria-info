@@ -39,7 +39,6 @@ export function renderNow() {
       <button class="qa" data-go="health" data-health="pharmacies">${icon('health', 22)}<span>Φαρμακείο τώρα</span></button>
       <button class="qa" data-go="health" data-health="hospitals">${icon('hospital', 22)}<span>Νοσοκομεία</span></button>
       <button class="qa" data-go="transit">${icon('bus', 22)}<span>Λεωφορεία</span></button>
-      <button class="qa" data-go="city">${icon('metro', 22)}<span>Μετρό</span></button>
       <button class="qa danger" data-action="emergency">${icon('phone', 22)}<span>Έκτακτη ανάγκη</span></button>
     </div>`;
 
@@ -49,19 +48,18 @@ export function renderNow() {
         : 'Δεν υπάρχει δημοσιευμένη εφημερία σήμερα — δες εναλλακτικές')
     : 'Φόρτωση εφημεριών…';
 
+  // Χωρίς επανάληψη: ό,τι δείχνει το hero (επόμενο λεωφορείο) και τα chips
+  // (μετρό/καιρός/κίνηση) δεν ξαναεμφανίζεται ως κάρτα στην ίδια σελίδα.
+  // Οι κάρτες προσθέτουν ΜΟΝΟ νέα πληροφορία (εφημερίες, νέα).
   const cards: string[] = [];
-  const cardTransit = `<section class="card reveal"><div class="card-head"><h3>${icon('bus', 18)} Επόμενα λεωφορεία</h3><button class="link-btn" data-go="transit">Όλα ${icon('chevron', 14)}</button></div>${heroBus}<p class="card-foot">${esc(state.selected ? '' : '')}${state.stopsLive ? 'Ζωντανή τηλεματική ΟΑΣΘ' : 'Στατικό ωράριο ΟΣΕΘ (GTFS)'}</p></section>`;
-  const cardMetro = `<section class="card reveal"><div class="card-head"><h3>${icon('metro', 18)} Μετρό Θεσσαλονίκης</h3><button class="link-btn" data-go="city">Ωράριο ${icon('chevron', 14)}</button></div><div class="status-line ${metro.tone}"><b>${esc(metro.headline)}</b><span>${esc(metro.short)}</span></div><p class="card-foot">${esc(metro.detail)}</p></section>`;
-  const cardWeather = `<section class="card reveal"><div class="card-head"><h3>${icon(weatherIcon(w), 18)} Καιρός</h3><button class="link-btn" data-go="city">Λεπτομέρειες ${icon('chevron', 14)}</button></div><div class="weather-now"><span class="w-temp">${w && w.temp != null ? Math.round(w.temp) + '°' : '—'}</span><span class="w-desc">${esc(w && w.desc ? w.desc : 'Μη διαθέσιμο')}</span></div><p class="card-foot">${w && w.humidity != null ? 'Υγρασία ' + w.humidity + '% · Άνεμος ' + Math.round(w.wind || 0) + ' χλμ/ώ' : ''}${w && w.stale ? ' · τελευταία ενημέρωση ' + stampText(w.ts) : ''}</p></section>`;
-  const cardTraffic = `<section class="card reveal"><div class="card-head"><h3>${icon('road', 18)} Κίνηση στους δρόμους</h3><button class="link-btn" data-go="city">Δρόμοι ${icon('chevron', 14)}</button></div><div class="status-line ${tr && tr.ok ? tr.tone : 'medium'}"><b>${esc(tr && tr.ok ? tr.level : 'Μη διαθέσιμο')}</b><span>${tr && tr.ok ? 'μέση ταχύτητα ' + tr.avg + ' χλμ/ώ' : ''}</span></div>${tr && tr.ok ? `<div class="mini-bar"><i class="g" style="width:${tr.pct.g}%"></i><i class="y" style="width:${tr.pct.y}%"></i><i class="r" style="width:${tr.pct.r}%"></i></div>` : ''}</section>`;
   const cardHealth = `<section class="card reveal"><div class="card-head"><h3>${icon('health', 18)} Φαρμακεία & υγεία</h3><button class="link-btn" data-go="health">Άνοιγμα ${icon('chevron', 14)}</button></div><div class="status-line ${ph && ph.published && ph.dutyToday.length ? 'good' : 'medium'}"><b>${esc(pharmLine)}</b></div><p class="card-foot">Σε έκτακτη ανάγκη κάλεσε 166 ή 112.</p></section>`;
   const cardNews = `<section class="card reveal"><div class="card-head"><h3>${icon('news', 18)} Νέα Καλαμαριάς</h3><button class="link-btn" data-go="city">Όλα ${icon('chevron', 14)}</button></div>${(state.news && state.news.items || []).slice(0, 2).map((n: any) => `<a class="news-mini" href="${esc(n.link)}" target="_blank" rel="noopener"><b>${esc(n.title)}</b><small>${esc(n.source || '')}</small></a>`).join('') || '<p class="card-foot">Φόρτωση νέων…</p>'}</section>`;
 
   const order: Record<string, string[]> = {
-    morning: [cardTransit, cardWeather, cardTraffic, cardHealth, cardMetro, cardNews],
-    noon: [cardHealth, cardTraffic, cardTransit, cardWeather, cardNews, cardMetro],
-    evening: [cardTransit, cardHealth, cardTraffic, cardNews, cardMetro, cardWeather],
-    night: [cardTransit, cardMetro, cardHealth, cardTraffic, cardNews, cardWeather]
+    morning: [cardHealth, cardNews],
+    noon: [cardHealth, cardNews],
+    evening: [cardNews, cardHealth],
+    night: [cardNews, cardHealth]
   };
   cards.push(...order[s]);
 
@@ -70,7 +68,7 @@ export function renderNow() {
 
   host.innerHTML = `
     <div class="hero reveal">
-      <div class="hero-top"><h2>${greeting(s)}</h2><span class="hero-slot">${{ morning: 'Πρωί', noon: 'Μεσημέρι', evening: 'Απόγευμα', night: 'Βράδυ' }[s]} · ${now.hhmm}</span></div>
+      <div class="hero-top"><h2>${greeting(s)}</h2><span class="hero-slot">${{ morning: 'Πρωί', noon: 'Μεσημέρι', evening: 'Απόγευμα', night: 'Βράδυ' }[s]}</span></div>
       <p class="hero-sub">Η Καλαμαριά σου με μια ματιά — επόμενο λεωφορείο, μετρό, καιρός, κίνηση.</p>
       ${heroBus}
       ${chips}

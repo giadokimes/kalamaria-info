@@ -44,7 +44,8 @@ export function renderCity() {
     ${(news && news.items || []).slice(0, 10).map((n: any) => `<a class="news-card" href="${esc(n.link)}" target="_blank" rel="noopener"><b>${esc(n.title)}</b>${n.summary ? `<span>${esc(n.summary)}</span>` : ''}<small>${esc(news.source || '')}</small></a>`).join('') || '<p class="card-foot">Δεν υπάρχουν πρόσφατα άρθρα.</p>'}
     <div class="news-links">${[['kalamaria.gr', 'Δήμος Καλαμαριάς', 'https://kalamaria.gr'], ['ekalamaria.gr', 'Τοπική ενημέρωση', 'https://ekalamaria.gr'], ['ΟΣΕΘ', 'Αλλαγές δικτύου', 'https://oseth.com.gr/']].map(([n, d, u]) => `<a class="news-link" href="${u}" target="_blank" rel="noopener"><b>${n}</b><small>${d}</small></a>`).join('')}</div></section>`;
 
-  const alerts = state.alerts || []; const board = state.notices || [];
+  // Τα critical εμφανίζονται ήδη στο alert-banner· εδώ μόνο τα υπόλοιπα, χωρίς διπλότυπα.
+  const alerts = (state.alerts || []).filter((a: any) => a.level !== 'critical'); const board = state.notices || [];
   const noticesCard = `<section class="card reveal"><div class="card-head"><h3>${icon('alert', 18)} Ανακοινώσεις & ειδοποιήσεις</h3><button class="link-btn" data-refresh="notices">${icon('refresh', 15)}</button></div>
     ${alerts.length ? alerts.map((a: any) => `<div class="state-block warn"><b>${esc(a.title || a.text)}</b><span>${esc(a.source || '')}</span></div>`).join('') : ''}
     <ul class="board-list">${board.map((n: any) => `<li class="board-item ${n.kind}"><span class="b-ico">${icon(n.kind === 'transit' ? 'bus' : 'road', 15)}</span><div><b>${esc(n.title)}</b><small>${esc(n.source || '')}${n.url ? ` · <a href="${esc(n.url)}" target="_blank" rel="noopener">Άνοιγμα</a>` : ''}</small></div></li>`).join('') || '<li class="card-foot">Δεν υπάρχουν ενεργές ανακοινώσεις.</li>'}</ul></section>`;

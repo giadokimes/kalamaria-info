@@ -57,7 +57,13 @@ check('hero renders', await until(() => $('#view-now .hero')));
 check('clock ticks', await until(() => $('.hc-time') && $('.hc-time').textContent !== '--:--'));
 check('next-bus hero (live or GTFS schedule)', await until(() => $('#view-now .hero-bus')));
 check('hero shows a real countdown (not empty)', await until(() => { const n = $('#view-now .hb-num'); return n && /^(Τώρα|\d+)$/.test(n.textContent.trim()); }, 12000));
-check('quick actions present', $$('#view-now .qa').length >= 5);
+check('quick actions present', $$('#view-now .qa').length >= 4);
+// Dedupe: το επόμενο λεωφορείο εμφανίζεται ΜΙΑ φορά (hero), όχι και σε κάρτα.
+check('now: next-bus shown once (hero only)', await until(() => $$('#view-now .hero-bus').length === 1 && $$('#view-now .card .hb-num').length === 0));
+check('now: no duplicate metro/weather/traffic cards', await until(() => {
+  const hs = $$('#view-now .card-head h3').map((h) => h.textContent);
+  return hs.length > 0 && !hs.some((t) => /Καιρός|Κίνηση στους δρόμους|Επόμενα λεωφορεία|Μετρό Θεσσαλονίκης/.test(t));
+}));
 // Regression: τα overlays δεν πρέπει να καλύπτουν την οθόνη κατά τη φόρτωση.
 check('overlays truly hidden on load (computed display)', (() => {
   const m = window.getComputedStyle($('#modal-overlay')).display;
@@ -80,6 +86,12 @@ $('#bottom-nav [data-view="health"]').click();
 check('health view active', await until(() => $('#view-health').classList.contains('active')));
 check('pharmacy duty-state OR duty list shown', await until(() => $('#view-health .state-block.warn') || $$('#view-health .list-item').length > 0));
 check('pharmacy directory populated', await until(() => $$('#view-health .dir-list .list-item').length >= 10));
+check('directory does not repeat duty pharmacies', await until(() => {
+  const duty = $$('#view-health .tag.good').map((t) => t.closest('.list-item').querySelector('.li-title').textContent);
+  if (!duty.length) return true;
+  const dir = $$('#view-health .dir-list .li-title').map((x) => x.textContent);
+  return duty.every((n) => !dir.includes(n));
+}));
 check('emergency phones reachable', await until(() => { $('#view-health [data-health="emergency"]').click(); return $$('#view-health .em-card').length >= 4; }));
 $('#view-health [data-health="hospitals"]').click();
 check('hospitals roster date honesty line', await until(() => /Πρόγραμμα εφημεριών για|ημερομηνία του προγράμματος εφημεριών είναι άγνωστη/.test($('#view-health').textContent)));
