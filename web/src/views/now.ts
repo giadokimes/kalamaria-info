@@ -1,6 +1,6 @@
 // Όψη «ΤΩΡΑ»: glanceable hero + ενότητες ανά ώρα της ημέρας.
 import { state, set } from '../lib/store';
-import { athensNow, slot, greeting, humanMin, stampText } from '../lib/time';
+import { athensNow, slot, greeting } from '../lib/time';
 import { esc, icon } from '../ui/dom';
 import { metroStatus, weatherIcon, selectedStop } from '../lib/data';
 import { briefingCard } from '../lib/briefing';

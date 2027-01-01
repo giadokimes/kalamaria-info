@@ -120,7 +120,7 @@ body.modal-open .app-main { /* keep scroll lock simple */ }
 .chip.info svg { color: var(--info); }
 
 /* quick actions */
-.quick-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 16px 0; }
+.quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0; }
 .qa { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 84px; padding: 10px 6px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: var(--sea-200); font-size: .74rem; font-weight: 700; text-align: center; cursor: pointer; box-shadow: var(--shadow-1); transition: transform .12s, border-color .15s; }
 .qa:hover { transform: translateY(-2px); border-color: var(--brass-500); }
 .qa svg { color: var(--brass-400); }
